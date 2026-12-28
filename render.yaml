@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: ledgerpulse-backend
+    runtime: python
+    rootDir: backend
+    pythonVersion: "3.12"
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    disk:
+      name: ledger-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite+aiosqlite:////var/data/ledgerpulse.db
+      - key: CHECKPOINT_DB_PATH
+        value: /var/data/ledgerpulse_checkpoints.db
+      - key: EVM_RPC_URL
+        sync: false
+      - key: LLM_PROVIDER
+        value: auto
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: APPROVAL_HMAC_SECRET
+        generateValue: true

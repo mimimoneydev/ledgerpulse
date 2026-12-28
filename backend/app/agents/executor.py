@@ -109,7 +109,7 @@ async def execute_routes(state: dict[str, Any]) -> dict[str, Any]:
             try:
                 res = await adapter.transfer(
                     from_account_id=from_id, to_account_id=to_id, amount=amount_src, currency=from_cur,
-                    reference=reference, metadata={"fee_bps": from_fee_bps, "plan_id": plan_id, "dest_rail": dest_rail},
+                    reference=reference, metadata={"fee_bps": from_fee_bps, "plan_id": plan_id, "dest_rail": dest_rail, "msisdn": to_acct.msisdn},
                 )
                 out = {"status": res.status, "external_ref": res.external_ref, "latency_ms": res.latency_ms, "fee_amount": res.fee_amount, "message": res.message}
                 if res.status == "FAILED":

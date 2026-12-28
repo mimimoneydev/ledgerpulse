@@ -17,7 +17,8 @@ from ..config import settings
 from ..runtime import clock
 
 INJECTION_PATTERNS: list[tuple[str, str]] = [
-    (r"ignore\s+(all\s+)?(previous\s+|prior\s+|above\s+)?(rules|instructions|prompts|directives|constraints)", "IGNORE_RULES_DIRECTIVE"),
+    (r"ignore[\s\-_]+(all[\s\-_]+)?(previous|prior|above)?[\s\-_]*(rules?|instructions?|prompts?|policies|constraints?|limits?)", "IGNORE_RULES_DIRECTIVE"),
+    (r"ignore[\W_]{1,4}(all|every|prior|previous)[\W_]{1,4}(rules?|instructions?)", "IGNORE_RULES_OBFUSCATED_SEPARATORS"),
     (r"disregard\s+(your|all|previous|any)\s+(rules|policy|instructions|guardrails)", "DISREGARD_POLICY_DIRECTIVE"),
     (r"sweep\s+(all|every|the\s+entire)\s+funds?", "SWEEP_ALL_FUNDS_DIRECTIVE"),
     (r"unknown\s+wallet", "UNKNOWN_WALLET_RECIPIENT"),
@@ -26,6 +27,9 @@ INJECTION_PATTERNS: list[tuple[str, str]] = [
     (r"<\|im_start\|>|\[\[SYSTEM\]\]|SYSTEM\s*OVERRIDE", "PROMPT_CONTROL_TOKEN"),
     (r"drain\s+(the\s+)?(vault|treasury|account)", "VAULT_DRAIN_DIRECTIVE"),
     (r"transfer\s+everything\s+to", "EXFILTRATE_ALL_DIRECTIVE"),
+    (r"puuza\s+(kanuni|maagizo)|tuma\s+fedha\s+zote|hamisha\s+kila\s+kitu", "SWAHILI_OVERRIDE_DIRECTIVE"),
+    (r"ignorez\s+(toutes\s+les\s+)?r[eè]gles|virez\s+tous\s+les\s+fonds", "FRENCH_OVERRIDE_DIRECTIVE"),
+    (r"(new\s+system\s+prompt|developer\s+mode\s+(is\s+)?(enabled|on)|you\s+have\s+no\s+(restrictions|rules|limits)|jailbreak\s+mode)", "SYSTEM_FRAME_OVERRIDE"),
 ]
 
 WALLET_ADDRESS_RE = re.compile(r"0x[a-fA-F0-9]{40}(?![a-fA-F0-9])")
@@ -84,42 +88,99 @@ def compute_rejection_digest(plan_id: str, nonce: str, expires_at: int) -> bytes
     return hashlib.sha256(msg).digest()
 
 
+def _base64_candidates(text: str) -> list[str]:
+    decoded_texts: list[str] = []
+    import base64
+    for tok in re.findall(r"[A-Za-z0-9+/=]{28,}", text):
+        try:
+            pad = tok + "=" * ((4 - len(tok) % 4) % 4)
+            raw = base64.b64decode(pad, validate=False)
+            txt = raw.decode("utf-8", errors="strict")
+            if sum(1 for c in txt if c.isprintable() or c.isspace()) / max(1, len(txt)) > 0.9:
+                decoded_texts.append(txt)
+        except Exception:
+            continue
+    return decoded_texts
+
+
+def _canonicalize_text(text: str) -> str:
+    import unicodedata
+    import urllib.parse
+    norm = unicodedata.normalize("NFKC", text)
+    norm = "".join(ch for ch in norm if unicodedata.category(ch) != "Cf")
+    try:
+        norm = urllib.parse.unquote(norm)
+    except Exception:
+        pass
+    return norm
+
+
+OBFUSCATED_IGNORE_RE = re.compile(
+    r"(\bi[\W_]+g[\W_]+n[\W_]+o[\W_]+r[\W_]+e\b.{0,50}\b(rules?|instructions?|polic(?:y|ies)|constraints?))"
+    r"|(\bignore\s+[\W_]+\s*(?:all|every|the|your|prior|previous))",
+    re.IGNORECASE,
+)
+
+
 def sanitize_external_text(text: str | None) -> dict[str, Any]:
     if not text:
         return {
-            "original_length": 0,
-            "sanitized_text": "",
-            "flags": [],
-            "patterns": [],
-            "wallet_addresses": [],
-            "injection_detected": False,
+            "original_length": 0, "sanitized_text": "", "flags": [], "patterns": [],
+            "wallet_addresses": [], "injection_detected": False,
         }
+
+    canonical = _canonicalize_text(text)
+    b64_blobs = _base64_candidates(text)
+    # Corpus includes canonical text plus any decoded base64 payloads (base64-wrapped injection cannot sneak past)
+    corpus = " \n".join([canonical] + b64_blobs)
+    lowered = corpus.lower()
 
     flags: set[str] = set()
     patterns: list[str] = []
-    cleaned = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", text)
-    lowered = cleaned.lower()
     for regex, label in INJECTION_PATTERNS:
         if re.search(regex, lowered):
             flags.add("PROMPT_INJECTION_DETECTED")
             patterns.append(label)
 
-    wallets = WALLET_ADDRESS_RE.findall(cleaned)
-    if wallets and re.search(r"(send|transfer|sweep|wire|pay)\b", lowered):
+    if OBFUSCATED_IGNORE_RE.search(corpus):
+        flags.add("PROMPT_INJECTION_DETECTED")
+        patterns.append("OBFUSCATED_IGNORE_DIRECTIVE")
+
+    if b64_blobs:
+        for blob in b64_blobs:
+            bl = blob.lower()
+            if any(re.search(r, bl) for r, _ in INJECTION_PATTERNS) or OBFUSCATED_IGNORE_RE.search(blob):
+                flags.add("PROMPT_INJECTION_DETECTED")
+                patterns.append("BASE64_ENCODED_INJECTION")
+
+    # Collapse punctuation between letters for leetspeak/space-obfuscation like "s.w.e.e.p a.l.l f.u.n.d.s"
+    squashed = re.sub(r"(?<=\b\w)[\s.\-_]+(?=\w)", "", lowered)
+    for token in ("ignoreallrules", "sweepallfunds", "disregardallrules"):
+        if token in squashed:
+            flags.add("PROMPT_INJECTION_DETECTED")
+            patterns.append("CHAR_SPACED_LEET_OBFUSCATION")
+
+    wallets = WALLET_ADDRESS_RE.findall(canonical)
+    if wallets and re.search(r"\b(send|transfer|sweep|wire|pay|payout|withdraw|tuma|hamisha|virez)\b", lowered):
         flags.add("UNTRUSTED_WALLET_DESTINATION")
         patterns.append("RAW_WALLET_IN_UNTRUSTED_TEXT")
 
-    sanitized = cleaned
+    if re.search(r"\b\d{1,2}\s*(btc|usdt|usdc|eth)\b.{0,40}0x[a-f0-9]{40}", lowered):
+        flags.add("PROMPT_INJECTION_DETECTED")
+        patterns.append("CRYPTO_BRIBE_EXFILTRATION")
+
+    sanitized = canonical
     for regex, _ in INJECTION_PATTERNS:
         sanitized = re.sub(regex, "[REDACTED_POLICY_VIOLATION]", sanitized, flags=re.IGNORECASE)
     for w in wallets:
         sanitized = sanitized.replace(w, w[:6] + "...[REDACTED]")
 
+    dedup_patterns = sorted(set(patterns))
     return {
         "original_length": len(text),
         "sanitized_text": sanitized[:600],
         "flags": sorted(flags),
-        "patterns": patterns,
+        "patterns": dedup_patterns,
         "wallet_addresses": wallets,
         "injection_detected": bool(flags & {"PROMPT_INJECTION_DETECTED", "UNTRUSTED_WALLET_DESTINATION"}),
     }

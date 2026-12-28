@@ -1,5 +1,6 @@
 import { HardhatUserConfig } from "hardhat/config";
 import "@nomicfoundation/hardhat-toolbox";
+import "@nomicfoundation/hardhat-verify";
 
 const sepoliaRpc = process.env.SEPOLIA_RPC_URL || "";
 const deployerKey = process.env.DEPLOYER_PRIVATE_KEY || "";
@@ -52,6 +53,9 @@ const config: HardhatUserConfig = {
           },
         }
       : {}),
+  },
+  etherscan: {
+    apiKey: process.env.ETHERSCAN_API_KEY || "",
   },
   paths: {
     sources: "./contracts",

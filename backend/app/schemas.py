@@ -241,6 +241,7 @@ class CycleRunRequest(BaseModel):
     target_account_id: str | None = None
     amount_usd: float | None = Field(default=None, ge=1.0)
     external_text: str | None = Field(default=None, max_length=5000)
+    directive_constraints: dict[str, Any] | None = None
 
 
 class CycleRunAccepted(BaseModel):
@@ -267,3 +268,55 @@ class TraceEvent(BaseModel):
     detail: str
     latency_ms: float = 0.0
     metrics: dict[str, Any] = Field(default_factory=dict)
+
+
+class TreasuryDirective(BaseModel):
+    """Strict validated LLM/parser directive — never contains raw wallet addresses or policy bypass flags."""
+    model_config = ConfigDict(extra="forbid")
+
+    target_account_id: str = Field(min_length=1, max_length=32)
+    amount_usd: float = Field(gt=0, le=100_000)
+    max_total_budget_usd: float = Field(gt=0, le=250_000)
+    prefer_non_bank: bool = True
+    source_preference: list[str] = Field(default_factory=list, max_length=5)
+    rationale: str = Field(default="", max_length=400)
+
+    @model_validator(mode="after")
+    def budget_covers_amount(self) -> "TreasuryDirective":
+        if self.max_total_budget_usd < self.amount_usd:
+            self.max_total_budget_usd = self.amount_usd
+        return self
+
+
+class DirectiveRequest(BaseModel):
+    text: str = Field(min_length=3, max_length=1000)
+    auto_execute: bool = True
+
+
+class DirectiveResponse(BaseModel):
+    accepted: bool
+    message: str
+    directive: TreasuryDirective | None = None
+    guardrail_notes: list[str] = Field(default_factory=list)
+    planner_mode: str = "deterministic_parser"
+    prompt_injection_blocked: bool = False
+    execution: dict[str, Any] | None = None
+
+
+class WebhookSmsRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    text: str = Field(min_length=1, max_length=5000)
+    receipt_ref: str | None = Field(default=None, max_length=96)
+    expected_ref: str | None = Field(default=None, max_length=96)
+    amount: float | None = Field(default=None, gt=0)
+    currency: str = Field(default="UGX", max_length=8)
+    rail: str = Field(default="MTN_MOMO", max_length=40)
+    sender_msisdn: str = Field(default="USSD-CALLBACK", max_length=64)
+
+
+class WebhookResponse(BaseModel):
+    accepted: bool
+    quarantined: bool = False
+    receipt_id: int | None = None
+    message: str = ""
+    recon: dict[str, Any] = Field(default_factory=dict)

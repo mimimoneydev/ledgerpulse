@@ -9,12 +9,17 @@ function deriveHardhatWallet(index: number) {
 }
 
 async function main() {
-  const [deployer, agent] = await ethers.getSigners();
+  const signers = await ethers.getSigners();
+  const deployer = signers[0];
+  const agent = signers[1];
 
   console.log("Deploying LedgerPulse contracts with deployer:", deployer.address);
 
+  const externalToken = process.env.TOKEN_ADDRESS || "";
   const MockUSDC = await ethers.getContractFactory("MockUSDC");
-  const usdc = await MockUSDC.deploy(deployer.address);
+  const usdc = externalToken
+    ? await ethers.getContractAt("MockUSDC", externalToken)
+    : await MockUSDC.deploy(deployer.address);
   await usdc.waitForDeployment();
 
   const Vault = await ethers.getContractFactory("LedgerPulseTreasuryVault");
@@ -22,12 +27,17 @@ async function main() {
   await vault.waitForDeployment();
 
   // Authorize AI agent operator (gas/relayer signer — never human approval authority)
-  const agentAddress = process.env.AGENT_WALLET_ADDRESS || agent.address;
+  const agentAddress = process.env.AGENT_WALLET_ADDRESS || agent?.address || deployer.address;
   await (await vault.setAuthorizedAgent(agentAddress, true)).wait();
 
   // Seed 120,000 USDC of REAL vault USDC into USDC_VAULT corridor (1:1 token-backed)
-  const fundAmount = ethers.parseUnits("120000", 6);
-  await (await usdc.mint(deployer.address, fundAmount)).wait();
+  const fundAmount = ethers.parseUnits(process.env.SEED_USDC_AMOUNT || "120000", 6);
+  if (!externalToken) {
+    await (await usdc.mint(deployer.address, fundAmount)).wait();
+  } else {
+    const bal = await usdc.balanceOf(deployer.address);
+    if (bal < fundAmount) throw new Error(`External token balance too low to seed vault: have ${bal}, need ${fundAmount}`);
+  }
   await (await usdc.approve(await vault.getAddress(), fundAmount)).wait();
   await (await vault.fundCorridor(ethers.encodeBytes32String("USDC_VAULT"), fundAmount)).wait();
 
@@ -73,6 +83,7 @@ async function main() {
     LedgerPulseTreasuryVault: await vault.getAddress(),
     corridorDestinations,
     controllers: publicControllers,
+    explorerBaseUrl: Number(network.chainId) === 11155111 ? "https://sepolia.etherscan.io" : null,
     deployedAt: new Date().toISOString(),
   };
 

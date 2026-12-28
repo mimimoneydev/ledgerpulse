@@ -69,6 +69,47 @@ ledgerpulse/
 
 ---
 
+
+## 3.2 Real Sandbox Adapters, Webhooks, Statistical Intelligence & P2 Tooling
+
+### Hybrid Rail Adapters (`USE_LIVE_SANDBOX=true`)
+- **MTN MoMo disbursement**: uses `/disbursement/token/` and `/disbursement/v1_0/transfer` (correct `payee`, never `requesttopay` collections) with strict **UUID v4 `X-Reference-Id`** and **status polling** until `SUCCESSFUL` (`financialTransactionId` captured) or `FAILED`. POST timeout/5xx returns `AMBIGUOUS_TIMEOUT` (never falsely failed or double-retried). Provision keys via `python scripts/provision_mtn_sandbox.py --subscription-key <KEY> --write`.
+- **Flutterwave NGN → real Paystack failover**: calls `POST /v3/transfers` on Flutterwave; on timeout/connection error/5xx/FAILED automatically executes Paystack `POST /transferrecipient` → `POST /transfer` (exact kobo conversion `amount × 100`). Mocked-transport tests verify both primary success and failover.
+- **M-Pesa Daraja B2C**: OAuth + `/mpesa/b2c/v1/paymentrequest`; on acceptance holds funds in suspense until asynchronous `ResultURL` callback arrives on `/api/webhooks/telco`.
+- All adapter HTTP clients accept an injectable `transport` for deterministic offline unit tests.
+
+### Authenticated Inbound Webhooks (`/api/webhooks/*`)
+- `POST /api/webhooks/sms` and `POST /api/webhooks/telco` require header `X-Webhook-Secret` (env `WEBHOOK_SECRET`, default local demo secret in `.env.example`). Unauthenticated requests return **HTTP 401**.
+- Receipts persist as `ReconReceipt(source="WEBHOOK_SMS" | "WEBHOOK_TELCO")` and immediately run reconciliation under a lock.
+- **Hard safety rule**: only `SUCCESSFUL` callbacks can release suspense; `FAILED` callbacks are recorded for audit only and **never** release funds. Malicious webhook text is quarantined before entering fuzzy matching.
+- Manual recon trigger: `POST /api/recon/run`.
+
+### Multi-Layer Injection Defense
+Canonicalization (NFKC + zero-width stripping + URL unquote + **base64 payload decoding**), English/Swahili/French patterns, character-spaced/punctuation obfuscation, raw wallet exfiltration with movement verbs, plus an optional **tighten-only LLM security classifier** (`LLM_SECURITY_CLASSIFIER=true` — LLM can only ADD a block, never clear deterministic flags). Red-team suite verifies 19 attack inputs blocked with **0 false positives on 10 benign receipts**.
+
+### Statistical Intelligence, Live FX & Structured LLM Directives
+- **Live FX feed** (`agents/fx_service.py`): fetches USD→UGX/KES/NGN from `open.er-api.com` with 60s TTL cache and deterministic fallback (`GET /api/fx/status`, sidebar FX Feed indicator).
+- **Holt double-exponential smoothing forecast** (`agents/forecast_model.py`, `HOLT-2EXP-v1`): fits level + trend to hourly outflow buckets from **real `PaymentTransaction` ledger outflows** with cold-start prior blending, 95% uncertainty band and MAPE backtest; Forecast Agent uses these projections (`GET /api/forecast/model`, UI chart **Forecast +12h** view).
+- **Natural-language TreasuryDirective planner** (`POST /api/directive`, UI **Natural-Language Treasury Directive** bar): uses OpenAI/Anthropic/Gemini JSON planning when a key is set, with deterministic zero-key parser fallback. Output is strictly validated by `TreasuryDirective` Pydantic schema, screened for injection *before* LLM invocation, and **server-side guard-clamped** (target ceiling $25,000, budget cap $50,000, internal account IDs only). Executed directives constrain routing (`prefer_non_bank`, budget cap, `source_preference`) while Policy Guard remains final authority.
+
+### Sepolia Deployment, Etherscan Verification & Hosted Blueprints
+- Deploy + Etherscan verification (requires funded testnet key — never commit real keys):
+  ```bash
+  cd contracts
+  export SEPOLIA_RPC_URL="https://rpc.sepolia.org"
+  export DEPLOYER_PRIVATE_KEY="0x..."
+  export ETHERSCAN_API_KEY="..."
+  # Optional: export TOKEN_ADDRESS="0xCircleSepoliaUSDC" SEED_USDC_AMOUNT="100" AGENT_WALLET_ADDRESS="0x..."
+  npx hardhat run --network sepolia scripts/deploy.ts
+  npx hardhat run --network sepolia scripts/verify.ts
+  # Or one command from repo root:
+  ../scripts/deploy_sepolia.sh
+  ```
+  `deploy.ts` supports single-signer testnet deployments, optional existing ERC20 token address, and exports `explorerBaseUrl` — the UI automatically renders clickable Etherscan links when `chainId != 31337`.
+- **Hosted deployment blueprints**: root `render.yaml` deploys FastAPI on Render with a persistent disk (`/var/data`) for SQLite WAL ledger and checkpoints. For Vercel, deploy `frontend/` and set `NEXT_PUBLIC_API_BASE=https://<backend-host>` at build time (backend CORS already allows cross-origin browser calls; `allow_origins=["*"]` supports SSE).
+
+---
+
 ## 4. Quickstart (Local, Zero-Key Out of the Box)
 
 ### Option A — Docker Compose (all-in-one)
@@ -120,7 +161,7 @@ cd contracts && npm test
 
 # Backend integration tests (14 passing: ledger invariants, ECDSA HITL + restart durability, RBAC, injection guard, tranche exactness, HALF_OPEN probes, daily cutoff, journal idempotency, cyclic loop)
 cd backend
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ./.venv/bin/python -m pytest -v -p pytest_asyncio.plugin
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ./.venv/bin/python -m pytest -v -p pytest_asyncio.plugin  # 25 tests passing
 
 # Frontend production build
 cd frontend && npm run build

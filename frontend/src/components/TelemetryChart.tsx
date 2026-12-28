@@ -1,6 +1,7 @@
 "use client";
 
-import { Activity, RotateCcw, Shield } from "lucide-react";
+import { useState } from "react";
+import { Activity, LineChart as LineIcon, RotateCcw, Shield } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +11,7 @@ interface Props {
   telemetry: Record<string, number | string>[];
   circuits: CircuitBreaker[];
   onResetCircuit: (rail: string) => void;
+  forecast?: any;
 }
 
 const SERIES = [
@@ -19,7 +21,8 @@ const SERIES = [
   { key: "MPESA_KE", label: "M-Pesa KE", color: "#10b981" },
 ];
 
-export function TelemetryChart({ telemetry, circuits, onResetCircuit }: Props) {
+export function TelemetryChart({ telemetry, circuits, onResetCircuit, forecast }: Props) {
+  const [mode, setMode] = useState<"LIVE" | "FORECAST">("LIVE");
   const ordered = telemetry.slice(-40);
   const displayCircuits = circuits.filter((c) =>
     ["MTN_MOMO", "AIRTEL_MONEY", "MPESA_DARAJA", "STANBIC_RTGS", "EVM_VAULT"].includes(c.rail)
@@ -35,7 +38,10 @@ export function TelemetryChart({ telemetry, circuits, onResetCircuit }: Props) {
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">USD-equivalent corridor float · EAT</p>
         </div>
-        <Badge variant="info" className="normal-case">Live Stream</Badge>
+        <div className="flex rounded-lg border border-border bg-muted/40 p-0.5 text-[10px]">
+            <button onClick={() => setMode("LIVE")} className={`rounded px-2 py-1 font-semibold ${mode === "LIVE" ? "bg-card text-foreground shadow" : "text-muted-foreground"}`}>Live</button>
+            <button onClick={() => setMode("FORECAST")} className={`rounded px-2 py-1 font-semibold ${mode === "FORECAST" ? "bg-card text-sky-300 shadow" : "text-muted-foreground"}`}>Forecast +12h</button>
+          </div>
       </div>
 
       <div className="flex flex-wrap gap-2.5 pb-2 text-[10px] text-muted-foreground">
@@ -48,47 +54,43 @@ export function TelemetryChart({ telemetry, circuits, onResetCircuit }: Props) {
       </div>
 
       <div className="h-[190px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={ordered} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-            <defs>
-              {SERIES.map((s) => (
-                <linearGradient key={s.key} id={`grad-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={s.color} stopOpacity={0.28} />
-                  <stop offset="95%" stopColor={s.color} stopOpacity={0.01} />
-                </linearGradient>
-              ))}
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.09)" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 9, fill: "#94a3b8" }} tickLine={false} axisLine={false} minTickGap={28} />
-            <YAxis tick={{ fontSize: 9, fill: "#94a3b8" }} tickLine={false} axisLine={false} tickFormatter={(v) => `$${Math.round(Number(v) / 1000)}k`} domain={["dataMin - 4000", "dataMax + 4000"]} />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: "rgba(11, 18, 32, 0.95)",
-                border: "1px solid rgba(148,163,184,0.2)",
-                borderRadius: 12,
-                fontSize: 11,
-                color: "#f1f5f9",
-              }}
-              formatter={(value: any, name: any) => {
-                const s = SERIES.find((x) => x.key === name);
-                return [`$${Number(value).toLocaleString()}`, s?.label || name];
-              }}
-            />
-            {SERIES.map((s) => (
-              <Area
-                key={s.key}
-                type="monotone"
-                dataKey={s.key}
-                stroke={s.color}
-                strokeWidth={1.8}
-                fill={`url(#grad-${s.key})`}
-                isAnimationActive={false}
-                dot={false}
-              />
-            ))}
-          </AreaChart>
-        </ResponsiveContainer>
+        {mode === "LIVE" ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={ordered} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
+              <defs>
+                {SERIES.map((s) => (
+                  <linearGradient key={s.key} id={`grad-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={s.color} stopOpacity={0.28} />
+                    <stop offset="95%" stopColor={s.color} stopOpacity={0.01} />
+                  </linearGradient>
+                ))}
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.09)" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 9, fill: "#94a3b8" }} tickLine={false} axisLine={false} minTickGap={28} />
+              <YAxis tick={{ fontSize: 9, fill: "#94a3b8" }} tickLine={false} axisLine={false} tickFormatter={(v) => `$${Math.round(Number(v) / 1000)}k`} domain={["dataMin - 4000", "dataMax + 4000"]} />
+              <Tooltip contentStyle={{ backgroundColor: "rgba(11, 18, 32, 0.95)", border: "1px solid rgba(148,163,184,0.2)", borderRadius: 12, fontSize: 11, color: "#f1f5f9" }} formatter={(value: any, name: any) => { const s = SERIES.find((x) => x.key === name); return [`$${Number(value).toLocaleString()}`, s?.label || name]; }} />
+              {SERIES.map((s) => (<Area key={s.key} type="monotone" dataKey={s.key} stroke={s.color} strokeWidth={1.8} fill={`url(#grad-${s.key})`} isAnimationActive={false} dot={false} />))}
+            </AreaChart>
+          </ResponsiveContainer>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={(forecast?.corridor_next_12h || []).map((p: any) => ({ ...p, band: [p.band_low, p.band_high] }))} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.09)" vertical={false} />
+              <XAxis dataKey="hour" tick={{ fontSize: 9, fill: "#94a3b8" }} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontSize: 9, fill: "#94a3b8" }} tickLine={false} axisLine={false} tickFormatter={(v) => `$${Math.round(Number(v) / 1000)}k`} />
+              <Tooltip contentStyle={{ backgroundColor: "rgba(11, 18, 32, 0.95)", border: "1px solid rgba(56,189,248,0.3)", borderRadius: 12, fontSize: 11, color: "#f1f5f9" }} />
+              <Area type="monotone" dataKey="band" stroke="none" fill="#38bdf8" fillOpacity={0.16} name="95% band" isAnimationActive={false} />
+              <Area type="monotone" dataKey="forecast_outflow_usd" stroke="#38bdf8" strokeDasharray="5 3" strokeWidth={2.2} fill="none" name="Forecast outflow" isAnimationActive={false} />
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
       </div>
+      {forecast?.accounts?.MTN_UG && (
+        <div className="mt-1 flex flex-wrap items-center justify-between rounded-lg border border-sky-500/15 bg-sky-500/[0.04] px-2.5 py-1.5 text-[10px] text-muted-foreground">
+          <span className="font-mono text-sky-300">{forecast.model_version}</span>
+          <span>MTN 24h proj: <strong className="font-mono text-foreground">${Math.round(forecast.accounts.MTN_UG.projected_24h_usd).toLocaleString()}</strong> · {forecast.accounts.MTN_UG.real_tx_count} real ledger txs</span>
+        </div>
+      )}
 
       <div className="mt-4 border-t border-border/70 pt-3">
         <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-foreground">

@@ -41,3 +41,5 @@ class TreasuryState(TypedDict, total=False):
     approval_signature: str
     onchain_approval_tx: str
     rejection_reason: str
+    directive_constraints: dict[str, Any]
+    forecast_model_meta: dict[str, Any]

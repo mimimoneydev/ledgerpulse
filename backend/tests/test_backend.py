@@ -14,13 +14,6 @@ from app.runtime import EAT_TZ, clock, chaos
 from app.agents.graph import approve_and_resume, run_cycle
 
 
-@pytest.fixture(scope="session", autouse=True)
-async def setup_db():
-    await reset_database()
-    yield
-    from app.agents.graph import close_checkpointer
-    await close_checkpointer()
-    await engine.dispose()
 
 
 async def _bal(acct_id: str) -> float:

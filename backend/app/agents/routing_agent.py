@@ -69,6 +69,7 @@ async def plan_routes(state: dict[str, Any]) -> dict[str, Any]:
     acct_map = {a.id: a for a in accounts}
     cb_map = {c["rail"]: c for c in circuit_breakers.get_all()}
     alerts = state.get("alerts", [])
+    directive_c = state.get("directive_constraints") or {}
 
     # Aggregate deficits per destination account
     target_needs: dict[str, float] = {}
@@ -119,6 +120,12 @@ async def plan_routes(state: dict[str, Any]) -> dict[str, Any]:
             elif src.rail == "STANBIC_RTGS" and (clock_info.get("cutoff_imminent") or clock_info.get("daily_cutoff_imminent")):
                 eligible = False
                 rejection = "Inside 60-min pre-cutoff window — RTGS value-date risk"
+            elif directive_c.get("prefer_non_bank") and src.rail == "STANBIC_RTGS":
+                eligible = False
+                rejection = "Operator/LLM directive constraint: prefer non-bank rails (Stanbic excluded)"
+            elif directive_c.get("source_preference") and src.id not in directive_c["source_preference"]:
+                eligible = False
+                rejection = f"Operator/LLM source_preference restricted to {directive_c['source_preference']}"
             elif src.rail == "STANBIC_RTGS" and clock_info.get("daily_cutoff_active"):
                 eligible = False
                 rejection = f"Daily 17:00 EAT cutoff passed ({clock_info.get('next_value_date_label')})"
@@ -153,7 +160,10 @@ async def plan_routes(state: dict[str, Any]) -> dict[str, Any]:
             if remaining < 25:
                 break
             src = acct_map[cand["from_account_id"]]
-            alloc_usd = round(min(remaining, surplus[src.id], 16_000.0), 2)
+            budget_remaining = (float(directive_c["max_total_budget_usd"]) - total_usd) if directive_c.get("max_total_budget_usd") else 16_000.0
+            if budget_remaining < 25:
+                break
+            alloc_usd = round(min(remaining, surplus[src.id], 16_000.0, budget_remaining), 2)
             if alloc_usd < 25:
                 continue
             surplus[src.id] = round(surplus[src.id] - alloc_usd, 2)
@@ -267,6 +277,7 @@ async def plan_routes(state: dict[str, Any]) -> dict[str, Any]:
         "comparison": comparison,
         "total_usd": total_usd,
         "routing_reasoning": reasoning,
+        **({"directive_constraints": directive_c} if directive_c else {}),
         "admin_batch_id": admin_batch_id,
         "guardrail_flags": ["BANK_FREEZE_REROUTE_ACTIVE"] if clock_info["weekend_freeze_active"] else (["BANK_CUTOFF_RISK_ACTIVE"] if clock_info["cutoff_imminent"] else []),
         "trace": trace,

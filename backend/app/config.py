@@ -53,6 +53,29 @@ class Settings(BaseSettings):
     MPESA_CONSUMER_KEY: str | None = os.getenv("MPESA_CONSUMER_KEY")
     MPESA_CONSUMER_SECRET: str | None = os.getenv("MPESA_CONSUMER_SECRET")
     MPESA_SHORTCODE: str | None = os.getenv("MPESA_SHORTCODE")
+    MPESA_INITIATOR_NAME: str = os.getenv("MPESA_INITIATOR_NAME", "testapi")
+    MPESA_INITIATOR_PASSWORD: str | None = os.getenv("MPESA_INITIATOR_PASSWORD")
+    MPESA_SECURITY_CREDENTIAL: str | None = os.getenv("MPESA_SECURITY_CREDENTIAL")
+    MPESA_BASE_URL: str = os.getenv("MPESA_BASE_URL", "https://sandbox.safaricom.co.ke")
+    MPESA_WEBHOOK_BASE_URL: str = os.getenv("MPESA_WEBHOOK_BASE_URL", "https://your-public-tunnel.example.com")
+    FLUTTERWAVE_BASE_URL: str = os.getenv("FLUTTERWAVE_BASE_URL", "https://api.flutterwave.com/v3")
+    PAYSTACK_BASE_URL: str = os.getenv("PAYSTACK_BASE_URL", "https://api.paystack.co")
+    FLUTTERWAVE_BANK_CODE: str = os.getenv("FLUTTERWAVE_BANK_CODE", "058")
+    PAYSTACK_BANK_CODE: str = os.getenv("PAYSTACK_BANK_CODE", "058")
+    PAYSTACK_RECIPIENT_CODE: str | None = os.getenv("PAYSTACK_RECIPIENT_CODE")
+    FLUTTERWAVE_ACCOUNT_NUMBER: str = os.getenv("FLUTTERWAVE_ACCOUNT_NUMBER", "0000000000")
+    USE_LIVE_SANDBOX: bool = os.getenv("USE_LIVE_SANDBOX", "false").lower() == "true"
+    MTN_SANDBOX_PAYEE_MSISDN: str = os.getenv("MTN_SANDBOX_PAYEE_MSISDN", "256770000001")
+    SANDBOX_POLL_TIMEOUT_SECONDS: float = float(os.getenv("SANDBOX_POLL_TIMEOUT_SECONDS", "18"))
+    SANDBOX_POLL_INTERVAL_SECONDS: float = float(os.getenv("SANDBOX_POLL_INTERVAL_SECONDS", "1.5"))
+
+    # Inbound webhook authentication
+    WEBHOOK_SECRET: str = os.getenv("WEBHOOK_SECRET", "ledgerpulse-webhook-dev-secret")
+
+    # Live FX feed (with cache + deterministic fallback)
+    FX_LIVE_ENABLED: bool = os.getenv("FX_LIVE_ENABLED", "true").lower() == "true"
+    FX_API_URL: str = os.getenv("FX_API_URL", "https://open.er-api.com/v6/latest/USD")
+    FX_CACHE_SECONDS: float = float(os.getenv("FX_CACHE_SECONDS", "60"))
     FLUTTERWAVE_SECRET_KEY: str | None = os.getenv("FLUTTERWAVE_SECRET_KEY")
     PAYSTACK_SECRET_KEY: str | None = os.getenv("PAYSTACK_SECRET_KEY")
     SEPOLIA_RPC_URL: str | None = os.getenv("SEPOLIA_RPC_URL")

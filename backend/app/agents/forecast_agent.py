@@ -14,6 +14,8 @@ from ..resilience.circuit_breaker import circuit_breakers
 from ..runtime import chaos, clock
 from .llm_client import enrich_narrative
 from ..schemas import LiquidityAlert
+from .forecast_model import compute_ledger_burn_forecast
+from .fx_service import get_fx_snapshot
 
 # Baseline 24h outflow in USD per rail under normal business conditions
 BASELINE_24H_OUTFLOW_USD: dict[str, float] = {
@@ -62,6 +64,9 @@ async def analyze_forecast(state: dict[str, Any]) -> dict[str, Any]:
         accounts = (await session.execute(select(Account).where(Account.is_system.is_(False)))).scalars().all()
 
     cb_map = {c["rail"]: c for c in circuit_breakers.get_all()}
+    model_fc = await compute_ledger_burn_forecast()
+    fx_snap = await get_fx_snapshot()
+    model_accts = model_fc.get("accounts", {})
     alerts: list[dict[str, Any]] = []
 
     # Explicit operator target override takes priority when requested
@@ -88,7 +93,7 @@ async def analyze_forecast(state: dict[str, Any]) -> dict[str, Any]:
         rate = FX_RATES_PER_USD.get(a.currency, 1.0)
         bal_usd = a.balance / rate
         mult = _surge_multiplier(a.id)
-        outflow_usd = BASELINE_24H_OUTFLOW_USD.get(a.id, 5_000.0) * mult
+        outflow_usd = model_accts.get(a.id, {}).get("projected_24h_usd", BASELINE_24H_OUTFLOW_USD.get(a.id, 5_000.0)) * mult
         runway_h = round(bal_usd / max(outflow_usd, 1.0) * 24.0, 1)
         cb = cb_map.get(a.rail, {"state": "CLOSED"})
 
@@ -206,7 +211,7 @@ async def analyze_forecast(state: dict[str, Any]) -> dict[str, Any]:
             "title": "Burn-Rate & SLA Runway Projection",
             "detail": summary,
             "latency_ms": round((time.perf_counter() - t0) * 1000 + 85, 1),
-            "metrics": {"critical_alerts": criticals, "high_alerts": highs, "total_alerts": len(alerts), "llm_enriched": llm_res["llm_enriched"], "llm_mode": llm_res["mode"]},
+            "metrics": {"critical_alerts": criticals, "high_alerts": highs, "total_alerts": len(alerts), "llm_enriched": llm_res["llm_enriched"], "llm_mode": llm_res["mode"], "model_version": model_fc["model_version"], "fx_source": fx_snap["source"]},
         },
     ]
     for al in alerts[:4]:
@@ -229,4 +234,4 @@ async def analyze_forecast(state: dict[str, Any]) -> dict[str, Any]:
         "metrics": {"alerts": len(alerts)},
     })
 
-    return {"alerts": alerts, "forecast_summary": summary, "trace": trace}
+    return {"alerts": alerts, "forecast_summary": summary, "forecast_model_meta": {"model_version": model_fc["model_version"], "fx_source": fx_snap["source"]}, "trace": trace}

@@ -28,6 +28,7 @@ interface Props {
   onReplayTest: () => Promise<void>;
   replayResult: Record<string, any> | null;
   busyScenario: string | null;
+  onRunCustomAttack: (text: string) => Promise<void>;
 }
 
 const SCENARIOS = [
@@ -72,7 +73,7 @@ const ACCENT_STYLES: Record<string, { border: string; iconBg: string; icon: stri
   rose: { border: "hover:border-rose-500/45", iconBg: "bg-rose-500/10 border-rose-500/25", icon: "text-rose-400", tag: "bg-rose-500/10 text-rose-400" },
 };
 
-export function ChaosControlPanel({ onTrigger, onResetChaos, onResetGenesis, onReplayTest, replayResult, busyScenario }: Props) {
+export function ChaosControlPanel({ onTrigger, onResetChaos, onResetGenesis, onReplayTest, replayResult, busyScenario, onRunCustomAttack }: Props) {
   const [fridayMode, setFridayMode] = useState<"pre_cutoff" | "frozen">("pre_cutoff");
   const [customText, setCustomText] = useState("");
   const [scanResult, setScanResult] = useState<Record<string, any> | null>(null);
@@ -198,17 +199,20 @@ export function ChaosControlPanel({ onTrigger, onResetChaos, onResetGenesis, onR
       {/* Custom Policy Guard text sanitizer */}
       <div className="mt-3 rounded-xl border border-border/70 bg-background/30 p-3">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
-          <ShieldAlert className="h-3.5 w-3.5 text-rose-400" /> Zero-Trust Sanitizer Sandbox
+          <ShieldAlert className="h-3.5 w-3.5 text-rose-400" /> Live Attack Lab (Static Screen or Full LangGraph Cycle)
         </div>
         <div className="mt-2 flex gap-1.5">
           <Input
             value={customText}
             onChange={(e) => setCustomText(e.target.value)}
-            placeholder="Paste SMS / webhook text to screen…"
+            placeholder="Type any attack text (base64, Swahili, wallet exfil)…"
             className="h-8 text-[11px]"
           />
           <Button variant="secondary" size="sm" onClick={handleScan} disabled={scanning} className="h-8 shrink-0 text-[10px]">
             Screen
+          </Button>
+          <Button variant="destructive" size="sm" onClick={() => { if (customText.trim()) onRunCustomAttack(customText); }} className="h-8 shrink-0 text-[10px]">
+            Live Attack
           </Button>
         </div>
         {scanResult && (

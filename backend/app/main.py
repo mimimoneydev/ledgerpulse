@@ -9,16 +9,21 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException, Query, Request
+import hmac
+from fastapi import Body, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from sqlalchemy import func, select
 
 from .agents.graph import TRACE_BUFFER, approve_and_resume, close_checkpointer, prepare_approval_challenge, run_cycle
 from .agents.recon_agent import MATCH_THRESHOLD
-from .agents.llm_client import detect_llm_mode
+from .agents.llm_client import classify_suspicious_text_llm, detect_llm_mode
+from .agents.fx_service import get_fx_snapshot
+from .agents.forecast_model import compute_ledger_burn_forecast
+from .agents.llm_planner import plan_treasury_directive
+from .agents.recon_agent import run_reconciliation
 from .config import CORRIDOR_CONFIGS, FX_RATES_PER_USD, SEED_ACCOUNTS, settings
-from .database import SessionLocal, engine, reset_database, seed_database, to_usd, verify_ledger
+from .database import SessionLocal, engine, reset_database, seed_database, to_usd, verify_ledger, write_audit
 from .models import (
     Account,
     AuditLog,
@@ -40,7 +45,12 @@ from .serializers import (
     plan_to_dict,
 )
 from .adapters.web3_vault import web3_bridge
+from .models import ReconReceipt
 from .schemas import (
+    DirectiveRequest,
+    DirectiveResponse,
+    WebhookResponse,
+    WebhookSmsRequest,
     ApprovalDecisionOut,
     ApprovalPrepareOut,
     ApprovalPrepareRequest,
@@ -203,6 +213,19 @@ async def health():
     }
 
 
+_FORECAST_CACHE: dict[str, Any] = {"at": 0.0, "data": None}
+
+
+async def _get_forecast_cached() -> dict[str, Any]:
+    now = time.time()
+    if _FORECAST_CACHE["data"] is not None and now - _FORECAST_CACHE["at"] < 12.0:
+        return _FORECAST_CACHE["data"]
+    data = await compute_ledger_burn_forecast()
+    _FORECAST_CACHE["at"] = now
+    _FORECAST_CACHE["data"] = data
+    return data
+
+
 @app.get("/api/overview")
 async def overview():
     async with SessionLocal() as session:
@@ -262,6 +285,8 @@ async def overview():
         "clock": clock.info(),
         "chaos": chaos.info(),
         "fx_rates": FX_RATES_PER_USD,
+        "fx_snapshot": await get_fx_snapshot(),
+        "forecast_model": await _get_forecast_cached(),
         "corridors": CORRIDOR_CONFIGS,
         "ledger_integrity": {
             "balanced": vfy["balanced"],
@@ -400,6 +425,7 @@ async def start_cycle(payload: CycleRunRequest | None = Body(default=None)):
                 target_account_id=p.get("target_account_id"),
                 amount_usd=p.get("amount_usd"),
                 external_text=p.get("external_text"),
+                directive_constraints=p.get("directive_constraints"),
             )
         except Exception as exc:
             bus.publish("cycle_error", {"detail": str(exc), "type_error": type(exc).__name__})
@@ -421,6 +447,7 @@ async def run_cycle_sync(payload: CycleRunRequest | None = Body(default=None)):
             target_account_id=p.get("target_account_id"),
             amount_usd=p.get("amount_usd"),
             external_text=p.get("external_text"),
+            directive_constraints=p.get("directive_constraints"),
         )
         await _record_telemetry_async()
         return result
@@ -686,6 +713,198 @@ async def evm_status():
     return await web3_bridge.get_vault_state()
 
 
-@app.post("/api/policy/test-text")
-async def test_policy_text(payload: dict[str, Any] = Body(default={})):
-    return sanitize_external_text(str((payload.get("text") or None) or ""))
+@app.post("/api/policy/test-text", response_model=dict[str, Any])
+async def test_policy_text(payload: PolicyTextRequest | None = Body(default=None)):
+    txt = payload.text if payload else ""
+    scan = sanitize_external_text(txt)
+    llm_sec = await classify_suspicious_text_llm(txt)
+    if llm_sec.get("malicious") and not scan["injection_detected"]:
+        scan["injection_detected"] = True
+        scan["flags"].append("PROMPT_INJECTION_DETECTED")
+        scan["patterns"].append("LLM_SECURITY_CLASSIFIER_BLOCK")
+    scan["llm_classifier"] = llm_sec
+    return scan
+
+
+# ---------------------------------------------------------------------------
+# External Webhooks, Reconciliation Trigger, FX/Forecast & NL Directives
+# ---------------------------------------------------------------------------
+
+RECON_RUN_LOCK = asyncio.Lock()
+
+
+def _check_webhook_secret(header_secret: str | None) -> None:
+    expected = settings.WEBHOOK_SECRET
+    if not header_secret or not hmac.compare_digest(header_secret.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Invalid or missing X-Webhook-Secret webhook authentication header.")
+
+
+async def _run_standalone_recon(correlation: str) -> dict[str, Any]:
+    async with RECON_RUN_LOCK:
+        res = await run_reconciliation({"cycle_id": correlation, "plan_id": correlation})
+        _FORECAST_CACHE["at"] = 0.0
+        return res["recon_results"]
+
+
+async def _ingest_webhook_receipt(*, receipt_ref: str, expected_ref: str, rail: str, amount: float, currency: str, raw_text: str, source: str, matchable: bool = True) -> dict[str, Any]:
+    from .database import ledger_write_lock
+    scan = sanitize_external_text(raw_text)
+    llm_sec = await classify_suspicious_text_llm(raw_text)
+    quarantined = bool(scan["injection_detected"] or llm_sec.get("malicious"))
+    if llm_sec.get("malicious") and "LLM_SECURITY_CLASSIFIER_BLOCK" not in scan["patterns"]:
+        scan["patterns"].append("LLM_SECURITY_CLASSIFIER_BLOCK")
+
+    async with ledger_write_lock:
+        async with SessionLocal() as session:
+            async with session.begin():
+                rr = ReconReceipt(
+                    receipt_ref=receipt_ref[:96], expected_ref=(expected_ref or "")[:96], rail=rail[:40],
+                    amount=float(amount), currency=currency[:8], raw_text=raw_text[:1000], source=source[:24],
+                    matched=False, quarantined=quarantined,
+                )
+                session.add(rr)
+                await session.flush()
+                rid = rr.id
+                await write_audit(
+                    session,
+                    severity="CRITICAL" if quarantined else "INFO",
+                    category="SECURITY" if quarantined else "RECONCILIATION",
+                    actor="WEBHOOK_INGESTOR",
+                    action="WEBHOOK_RECEIPT_QUARANTINED" if quarantined else "EXTERNAL_WEBHOOK_RECEIPT_RECORDED",
+                    detail=(
+                        f"Quarantined hostile inbound webhook text ({', '.join(scan['patterns'])}) — excluded from USSD reconciliation."
+                        if quarantined else
+                        f"Authenticated external callback {receipt_ref} ({amount:,.2f} {currency}) ingested into recon queue ({source})."
+                    ),
+                    metadata={"receipt_id": rid, "patterns": scan["patterns"], "source": source, "matchable": matchable},
+                    correlation_id="WEBHOOK",
+                )
+
+    recon_summary: dict[str, Any] = {}
+    if not quarantined and matchable:
+        recon_summary = await _run_standalone_recon(f"WEBHOOK-{receipt_ref[:18]}")
+    return {"receipt_id": rid, "quarantined": quarantined, "patterns": scan["patterns"], "recon": recon_summary}
+
+
+@app.post("/api/webhooks/sms", response_model=WebhookResponse)
+async def webhook_sms(payload: WebhookSmsRequest, x_webhook_secret: str | None = Header(default=None, alias="X-Webhook-Secret")):
+    _check_webhook_secret(x_webhook_secret)
+    import re as _re
+    text = payload.text
+    ref = payload.receipt_ref
+    if not ref:
+        m = _re.search(r"\b[A-Z]{2}\d{6,}\b|\b[A-Z0-9]{8,14}\b", text)
+        ref = m.group(0) if m else f"SMS-{int(time.time())}"
+    amount = payload.amount
+    if amount is None:
+        am = _re.search(r"(?:UGX|KES|USD|UGSHS\.?)?\s*([\d,]+(?:\.\d+)?)", text, _re.IGNORECASE)
+        amount = float(am.group(1).replace(",", "")) if am else 0.0
+    info = await _ingest_webhook_receipt(
+        receipt_ref=ref, expected_ref=payload.expected_ref or "", rail=payload.rail,
+        amount=amount, currency=payload.currency.upper(), raw_text=text, source="WEBHOOK_SMS",
+        matchable=(payload.amount is not None or amount > 0),
+    )
+    return {
+        "accepted": not info["quarantined"], "quarantined": info["quarantined"], "receipt_id": info["receipt_id"],
+        "message": "Receipt quarantined by Policy Guard — excluded from reconciliation." if info["quarantined"] else "External SMS callback ingested & reconciled against open suspense holds.",
+        "recon": info["recon"],
+    }
+
+
+@app.post("/api/webhooks/telco", response_model=WebhookResponse)
+async def webhook_telco(payload: dict[str, Any] = Body(...), x_webhook_secret: str | None = Header(default=None, alias="X-Webhook-Secret")):
+    _check_webhook_secret(x_webhook_secret)
+    data = payload.get("data") or {}
+    rail = str(payload.get("rail") or ("FLUTTERWAVE_NG" if data.get("flw_ref") else "MTN_MOMO"))
+    status_str = str(payload.get("status") or data.get("status") or "SUCCESSFUL").upper()
+    res_dar = payload.get("Result") or {}
+    if res_dar:
+        rail = "MPESA_DARAJA"
+        params = {p.get("Name"): p.get("Value") for p in (res_dar.get("ResultParameters", {}).get("ResultParameter", []) or [])}
+        ref = str(params.get("ReceiptNo") or res_dar.get("ConversationID") or f"DAR-{int(time.time())}")
+        exp = str(payload.get("ConversationID") or res_dar.get("ConversationID") or "")
+        amt = float(params.get("TransactionAmount") or payload.get("amount") or 0.0)
+        cur = str(payload.get("currency") or "KES")
+        status_str = "SUCCESSFUL" if str(res_dar.get("ResultCode", "0")) == "0" else "FAILED"
+        raw_text = json.dumps(payload, default=str)
+    else:
+        ref = str(payload.get("receipt_ref") or data.get("tx_ref") or data.get("financialTransactionId") or data.get("flw_ref") or payload.get("externalId") or f"CB-{int(time.time())}")
+        exp = str(payload.get("expected_ref") or payload.get("externalId") or data.get("tx_ref") or "")
+        amt = float(payload.get("amount") or data.get("amount") or 0.0)
+        cur = str(payload.get("currency") or data.get("currency") or "UGX").upper()
+        raw_text = str(payload.get("raw_text") or json.dumps(payload, default=str))
+
+    is_success = status_str in ("SUCCESSFUL", "SUCCESS", "SETTLED", "COMPLETED")
+    info = await _ingest_webhook_receipt(
+        receipt_ref=ref, expected_ref=exp, rail=rail, amount=amt, currency=cur,
+        raw_text=raw_text, source="WEBHOOK_TELCO", matchable=(is_success and amt > 0),
+    )
+    if not is_success:
+        return {
+            "accepted": True, "quarantined": info["quarantined"], "receipt_id": info["receipt_id"],
+            "message": f"Non-success callback (status={status_str}) recorded for audit only — suspense NEVER released on failed callbacks.",
+            "recon": {},
+        }
+    return {
+        "accepted": not info["quarantined"], "quarantined": info["quarantined"], "receipt_id": info["receipt_id"],
+        "message": "Telco webhook callback ingested and reconciled against open suspense holds." if not info["quarantined"] else "Quarantined by security guard.",
+        "recon": info["recon"],
+    }
+
+
+@app.post("/api/recon/run")
+async def run_recon_manual():
+    return await _run_standalone_recon(f"MANUAL-RECON-{int(time.time())}")
+
+
+@app.get("/api/forecast/model")
+async def forecast_model_endpoint():
+    return await compute_ledger_burn_forecast()
+
+
+@app.get("/api/fx/status")
+async def fx_status_endpoint():
+    return await get_fx_snapshot()
+
+
+@app.post("/api/directive", response_model=DirectiveResponse)
+async def natural_language_directive(payload: DirectiveRequest):
+    async with SessionLocal() as session:
+        accts = (await session.execute(select(Account).where(Account.is_system.is_(False)))).scalars().all()
+        acct_ctx = [{
+            "id": a.id, "rail": a.rail, "currency": a.currency, "is_system": a.is_system,
+            "balance_usd": to_usd(a.balance, a.currency),
+        } for a in accts]
+    res = await plan_treasury_directive(payload.text, acct_ctx)
+    if not res["accepted"]:
+        if res.get("prompt_injection_blocked"):
+            bg = await run_cycle(trigger="NL_DIRECTIVE_INJECTION", external_text=payload.text)
+            return {
+                "accepted": False, "message": res["message"], "directive": None,
+                "guardrail_notes": res["guardrail_notes"], "planner_mode": res["planner_mode"],
+                "prompt_injection_blocked": True,
+                "execution": {"status": bg.get("status"), "plan_id": bg.get("plan_id")},
+            }
+        return {
+            "accepted": False, "message": res["message"], "directive": None,
+            "guardrail_notes": res["guardrail_notes"], "planner_mode": res["planner_mode"],
+            "prompt_injection_blocked": False, "execution": None,
+        }
+    d_dict = res["directive"].model_dump()
+    execution_info = None
+    if payload.auto_execute:
+        d_constraints = {
+            "prefer_non_bank": d_dict["prefer_non_bank"], "max_total_budget_usd": d_dict["max_total_budget_usd"],
+            "source_preference": d_dict["source_preference"], "raw_text": payload.text,
+            "planner_mode": res["planner_mode"], "guardrail_notes": res["guardrail_notes"], "rationale": d_dict["rationale"],
+        }
+        await _start_bg_cycle({
+            "trigger": "NATURAL_LANGUAGE_DIRECTIVE", "target_account_id": d_dict["target_account_id"],
+            "amount_usd": d_dict["amount_usd"], "directive_constraints": d_constraints,
+        })
+        execution_info = {"status": "STARTED", "trigger": "NATURAL_LANGUAGE_DIRECTIVE", "target_account_id": d_dict["target_account_id"]}
+    return {
+        "accepted": True, "message": res["message"], "directive": res["directive"],
+        "guardrail_notes": res["guardrail_notes"], "planner_mode": res["planner_mode"],
+        "prompt_injection_blocked": False, "execution": execution_info,
+    }

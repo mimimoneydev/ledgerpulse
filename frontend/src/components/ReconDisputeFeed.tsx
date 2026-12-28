@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Download, FileJson, GitCompareArrows, ShieldAlert, Sparkles } from "lucide-react";
+import { ChevronDown, Download, FileJson, GitCompareArrows, Radio, Send, ShieldAlert, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { AuditLog, Dispute } from "@/lib/api";
@@ -17,6 +17,19 @@ interface Props {
 export function ReconDisputeFeed({ disputes, auditLogs }: Props) {
   const [tab, setTab] = useState<"RECON" | "AUDIT">("RECON");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [hookText, setHookText] = useState("USSD confirmed amount 540 USDC ref MTN-EXT9999");
+  const [hookSecret, setHookSecret] = useState("ledgerpulse-webhook-dev-secret");
+  const [hookStatus, setHookStatus] = useState<string | null>(null);
+  const [showHookLab, setShowHookLab] = useState(false);
+
+  async function sendWebhook() {
+    try {
+      const out = await api.postWebhookSms({ text: hookText, currency: "USDC" }, hookSecret);
+      setHookStatus(`${out.accepted ? "INGESTED" : "QUARANTINED"}: ${out.message} (recon healed ${out.recon?.reconciled_count ?? 0})`);
+    } catch (e: any) {
+      setHookStatus(`ERROR: ${e.message}`);
+    }
+  }
 
   const activeCount = disputes.filter((d) => d.status === "DISPUTE_FILED" || d.status === "AMBIGUOUS_TIMEOUT").length;
   const healedCount = disputes.filter((d) => d.status === "RECONCILED").length;
@@ -62,6 +75,22 @@ export function ReconDisputeFeed({ disputes, auditLogs }: Props) {
               <div className="font-mono text-base font-bold text-foreground">≥ 0.92</div>
               <div className="text-[10px] text-muted-foreground">Fuzzy Threshold</div>
             </div>
+          </div>
+
+          <div className="px-5 pt-2.5">
+            <button onClick={() => setShowHookLab((s) => !s)} className="flex items-center gap-1.5 text-[10px] font-semibold text-sky-300 hover:underline">
+              <Radio className="h-3 w-3" /> {showHookLab ? "Hide" : "Open"} Authenticated Webhook Lab (/api/webhooks/sms)
+            </button>
+            {showHookLab && (
+              <div className="mt-2 space-y-1.5 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-2.5 text-[10px]">
+                <input value={hookText} onChange={(e) => setHookText(e.target.value)} className="w-full rounded border border-border bg-background px-2 py-1.5 font-mono text-[10px]" placeholder="USSD callback text" />
+                <div className="flex gap-1.5">
+                  <input value={hookSecret} onChange={(e) => setHookSecret(e.target.value)} className="flex-1 rounded border border-border bg-background px-2 py-1 font-mono text-[10px]" placeholder="X-Webhook-Secret" />
+                  <button onClick={sendWebhook} className="inline-flex items-center gap-1 rounded bg-sky-500 px-2.5 py-1 font-bold text-slate-950"><Send className="h-3 w-3" /> POST</button>
+                </div>
+                {hookStatus && <div className="text-[9.5px] text-sky-200">{hookStatus}</div>}
+              </div>
+            )}
           </div>
 
           <div className="max-h-[410px] space-y-2.5 overflow-y-auto p-5">

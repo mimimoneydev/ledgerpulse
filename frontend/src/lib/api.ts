@@ -204,6 +204,8 @@ export interface Overview {
   evm: Record<string, any>;
   idempotency_locks_active: number;
   active_cycle_running: boolean;
+  fx_snapshot?: { rates: Record<string, number>; source: string; cached: boolean; fetched_iso?: string };
+  forecast_model?: ForecastModelData;
   llm?: { provider: string; model?: string | null; mode_label: string; llm_active: boolean };
 }
 
@@ -240,7 +242,7 @@ export const api = {
       total_journal_entries: number;
       currencies: Record<string, { debits: number; credits: number; difference: number; balanced: boolean; entries: number }>;
     }>("/api/ledger/verify"),
-  runCycle: (body?: { trigger?: string; target_account_id?: string; amount_usd?: number }) =>
+  runCycle: (body?: { trigger?: string; target_account_id?: string; amount_usd?: number; external_text?: string }) =>
     request<{ status: string }>("/api/cycles/run", { method: "POST", body: JSON.stringify(body || {}) }),
   prepareApproval: (planId: string, approved = true) =>
     request<ApprovalPrepare>(`/api/approvals/${planId}/prepare`, { method: "POST", body: JSON.stringify({ approved }) }),
@@ -260,6 +262,13 @@ export const api = {
     request<Record<string, any>>("/api/policy/test-text", { method: "POST", body: JSON.stringify({ text }) }),
   disputes: () => request<Dispute[]>("/api/disputes"),
   disputeBriefUrl: (id: string) => `${BASE}/api/disputes/${id}/brief`,
+  naturalDirective: (text: string, auto_execute = true) =>
+    request<DirectiveResponse>("/api/directive", { method: "POST", body: JSON.stringify({ text, auto_execute }) }),
+  runRecon: () => request<Record<string, any>>("/api/recon/run", { method: "POST", body: "{}" }),
+  postWebhookSms: (body: { text: string; receipt_ref?: string; amount?: number; currency?: string }, secret: string) =>
+    request<{ accepted: boolean; quarantined: boolean; message: string; recon: Record<string, any> }>("/api/webhooks/sms", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Webhook-Secret": secret }, body: JSON.stringify(body),
+    }),
   streamUrl: `${BASE}/api/stream`,
 };
 
@@ -275,4 +284,24 @@ export interface ApprovalPrepare {
   expires_at: number;
   chain_id: number;
   contract_address: string;
+}
+
+export interface ForecastModelData {
+  model_version: string;
+  explanation: string;
+  accounts: Record<string, { projected_24h_usd: number; ci_low_24h_usd: number; ci_high_24h_usd: number; mape_model_pct: number; mape_naive_pct: number; real_tx_count: number }>;
+  corridor_next_12h: Array<{ hour: string; forecast_outflow_usd: number; band_low: number; band_high: number }>;
+}
+
+export interface DirectiveResponse {
+  accepted: boolean;
+  message: string;
+  directive: {
+    target_account_id: string; amount_usd: number; max_total_budget_usd: number;
+    prefer_non_bank: boolean; source_preference: string[]; rationale: string;
+  } | null;
+  guardrail_notes: string[];
+  planner_mode: string;
+  prompt_injection_blocked: boolean;
+  execution: Record<string, any> | null;
 }

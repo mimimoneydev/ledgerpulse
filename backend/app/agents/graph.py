@@ -434,6 +434,7 @@ async def run_cycle(
     target_account_id: str | None = None,
     amount_usd: float | None = None,
     external_text: str | None = None,
+    directive_constraints: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     cycle_id = f"CYC-{datetime.now().strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
     plan_id = f"PLAN-{secrets.token_hex(4).upper()}"
@@ -448,9 +449,18 @@ async def run_cycle(
         "status": "RUNNING", "cyclic_loop_count": 0, "should_cyclic_loop": False,
         # Deliberately NEVER seed human_approved here — only Command(resume=...) sets it after ECDSA verification
         "human_approved": False,
+        **({"directive_constraints": directive_constraints} if directive_constraints else {}),
     }
     graph = await _get_compiled_graph()
     await graph.ainvoke(initial, config={"configurable": {"thread_id": plan_id}})
+    if directive_constraints:
+        async with SessionLocal() as session:
+            async with session.begin():
+                p_row = await session.get(RebalancePlan, plan_id)
+                if p_row:
+                    rj = json.loads(p_row.result_json or "{}")
+                    rj["treasury_directive"] = directive_constraints
+                    p_row.result_json = json.dumps(rj, default=str)
     await _persist_plan_trace(plan_id)
     async with SessionLocal() as session:
         plan = await session.get(RebalancePlan, plan_id)

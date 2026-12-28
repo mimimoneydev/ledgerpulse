@@ -24,6 +24,7 @@ import { HeaderBar } from "@/components/HeaderBar";
 import { LiquidityMatrix } from "@/components/LiquidityMatrix";
 import { TelemetryChart } from "@/components/TelemetryChart";
 import { ChaosControlPanel } from "@/components/ChaosControlPanel";
+import { DirectiveBar } from "@/components/DirectiveBar";
 import { AgentTraceDAG } from "@/components/AgentTraceDAG";
 import { PolicyApprovalModal } from "@/components/PolicyApprovalModal";
 import { LedgerJournalTable } from "@/components/LedgerJournalTable";
@@ -36,7 +37,7 @@ import { api, type JournalEntry, type Overview, type Plan, type TraceEvent } fro
 import { formatUsd, shortHash } from "@/lib/formatters";
 
 type Toast = { id: number; type: "success" | "error" | "info"; title: string; message: string };
-type SecurityBanner = { id: number; title: string; detail: string; evm_tx_hash?: string };
+type SecurityBanner = { id: number; title: string; detail: string; evm_tx_hash?: string; attacker_wallet?: string };
 
 const NAV_ITEMS = [
   { id: "overview", label: "Liquidity Overview", icon: Layers },
@@ -200,7 +201,7 @@ export default function CommandCenterPage() {
           case "security_alert": {
             setRunning(false);
             setSecurityBanners((prev) => [
-              { id: Date.now(), title: data.title, detail: data.detail, evm_tx_hash: data.evm_tx_hash },
+              { id: Date.now(), title: data.title, detail: data.detail, evm_tx_hash: data.evm_tx_hash, attacker_wallet: data.attacker_wallet },
               ...prev.slice(0, 1),
             ]);
             pushToast("error", data.title, "Malicious payload blocked. Zero funds moved.");
@@ -390,6 +391,12 @@ export default function CommandCenterPage() {
                 <span className="font-mono text-emerald-300">ECDSA + EVM</span>
               </div>
               <div className="flex items-center justify-between gap-1">
+                <span>FX Feed</span>
+                <span className={`font-mono text-[9.5px] ${overview?.fx_snapshot?.source === "LIVE_OPEN_ER_API" ? "text-emerald-300" : "text-muted-foreground"}`} title={`UGX ${overview?.fx_snapshot?.rates?.UGX ?? "—"} / USD`}>
+                  {overview?.fx_snapshot?.source === "LIVE_OPEN_ER_API" ? "Live API" : "Cached/Prior"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-1">
                 <span>LLM Mode</span>
                 <span className="truncate font-mono text-[9.5px] text-sky-300" title={overview?.llm?.mode_label}>
                   {overview?.llm?.llm_active ? (overview.llm.provider || "LLM").toUpperCase() : "Deterministic"}
@@ -460,6 +467,9 @@ export default function CommandCenterPage() {
                         <Badge variant="danger">ZERO FUNDS MOVED</Badge>
                       </div>
                       <p className="mt-1 max-w-3xl text-xs leading-relaxed text-rose-100/75">{b.detail}</p>
+                      {b.attacker_wallet && (
+                        <div className="mt-1.5 font-mono text-[10px] text-amber-200">Blocked target attacker wallet: {b.attacker_wallet}</div>
+                      )}
                       {b.evm_tx_hash && (
                         <div className="mt-1.5 font-mono text-[10px] text-emerald-300">
                           On-chain PolicyViolationBlocked tx: {shortHash(b.evm_tx_hash, 14, 12)}
@@ -508,7 +518,7 @@ export default function CommandCenterPage() {
               <div className="mt-2 font-mono text-2xl font-bold tracking-tight text-foreground">$5,000<span className="ml-1 text-xs font-normal text-muted-foreground">USD / batch</span></div>
               <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>Above ceiling → HITL interrupt</span>
-                <span className="font-mono text-amber-300">HMAC</span>
+                <span className="font-mono text-amber-300">ECDSA</span>
               </div>
             </Card>
 
@@ -540,6 +550,8 @@ export default function CommandCenterPage() {
             </Card>
           </section>
 
+          <DirectiveBar />
+
           {/* Liquidity Matrix + Telemetry */}
           <section className="grid grid-cols-1 gap-5 2xl:grid-cols-12">
             <div className="2xl:col-span-8">
@@ -549,6 +561,7 @@ export default function CommandCenterPage() {
               <TelemetryChart
                 telemetry={overview?.telemetry || []}
                 circuits={circuits}
+                forecast={overview?.forecast_model}
                 onResetCircuit={async (rail) => {
                   await api.resetCircuit(rail);
                   pushToast("success", "Circuit Breaker Reset", `${rail} manually closed and re-armed.`);
@@ -568,6 +581,15 @@ export default function CommandCenterPage() {
                 onReplayTest={handleReplayTest}
                 replayResult={replayResult}
                 busyScenario={busyScenario}
+                onRunCustomAttack={async (txt) => {
+                  try {
+                    await api.runCycle({ trigger: "CUSTOM_JUDGE_ATTACK", external_text: txt });
+                    pushToast("info", "Custom Attack Injected Into Live Graph", "Watch Policy Guard quarantine your payload live on the DAG and on-chain.");
+                    document.getElementById("orchestrator")?.scrollIntoView({ behavior: "smooth" });
+                  } catch (e: any) {
+                    pushToast("error", "Failed to run live attack", e.message);
+                  }
+                }}
               />
             </div>
             <div className="2xl:col-span-8">
@@ -628,6 +650,7 @@ export default function CommandCenterPage() {
               <div className="rounded-lg bg-white/5 p-3">
                 <div className="text-[10px] text-slate-400">Autonomous Sweep Cap</div>
                 <div className="mt-1 font-bold text-white">{formatUsd(evm?.max_autonomous_sweep_usdc || 5000)}</div>
+                <div className="mt-1 text-[10px] text-slate-400">Daily limit: {formatUsd(evm?.daily_limit_usdc || 100000, true)}</div>
               </div>
               <div className="rounded-lg bg-white/5 p-3">
                 <div className="text-[10px] text-slate-400">Agent Authorized</div>
