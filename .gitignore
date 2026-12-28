@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.venv/
+
+# Builds
+.next/
+out/
+dist/
+artifacts/
+cache/
+typechain-types/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Ledger & runtime
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Env
+.env
+.DS_Store
+tmp/
+.logs/
+*.part.mp3
+*.tsbuildinfo

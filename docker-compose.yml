@@ -1,0 +1,74 @@
+services:
+  evm-node:
+    build:
+      context: ./contracts
+      dockerfile: Dockerfile
+    command: ["./node_modules/.bin/hardhat", "node", "--hostname", "0.0.0.0", "--port", "8545"]
+    ports:
+      - "8545:8545"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8545',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',method:'eth_chainId',params:[],id:1})}).then(r=>{if(r.ok)process.exit(0);process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 10s
+
+  contract-deployer:
+    build:
+      context: ./contracts
+      dockerfile: Dockerfile
+    command: ["./node_modules/.bin/hardhat", "run", "--network", "localhost", "scripts/deploy.ts"]
+    environment:
+      - LOCAL_EVM_RPC=http://evm-node:8545
+      - LP_EXPORT_ROOT=/export
+    volumes:
+      - ./backend/app/contracts:/export/backend/app/contracts
+      - ./frontend/src/lib/contracts:/export/frontend/src/lib/contracts
+    depends_on:
+      evm-node:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      - EVM_RPC_URL=http://evm-node:8545
+      - DATABASE_URL=sqlite+aiosqlite:////app/data/ledgerpulse.db
+      - CHECKPOINT_DB_PATH=/app/data/ledgerpulse_checkpoints.db
+      - LLM_PROVIDER=${LLM_PROVIDER:-auto}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app/contracts:/app/app/contracts
+      - ledger-data:/app/data
+    depends_on:
+      evm-node:
+        condition: service_healthy
+      contract-deployer:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_BASE=
+    environment:
+      - BACKEND_INTERNAL_URL=http://backend:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  ledger-data:

@@ -1,0 +1,168 @@
+"use client";
+
+import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown, Download, FileJson, GitCompareArrows, ShieldAlert, Sparkles } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import type { AuditLog, Dispute } from "@/lib/api";
+import { api } from "@/lib/api";
+import { formatCurrency, formatTime } from "@/lib/formatters";
+
+interface Props {
+  disputes: Dispute[];
+  auditLogs: AuditLog[];
+}
+
+export function ReconDisputeFeed({ disputes, auditLogs }: Props) {
+  const [tab, setTab] = useState<"RECON" | "AUDIT">("RECON");
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  const activeCount = disputes.filter((d) => d.status === "DISPUTE_FILED" || d.status === "AMBIGUOUS_TIMEOUT").length;
+  const healedCount = disputes.filter((d) => d.status === "RECONCILED").length;
+
+  return (
+    <Card className="flex flex-col overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-5 py-4">
+        <div>
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <GitCompareArrows className="h-4 w-4 text-teal-400" />
+            Reconciliation & Dispute Engine
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Fuzzy USSD matching & auto-generated telco DisputePackets</p>
+        </div>
+        <div className="flex rounded-lg border border-border bg-muted/40 p-0.5">
+          <button
+            onClick={() => setTab("RECON")}
+            className={`rounded-md px-2.5 py-1 text-[10px] font-semibold transition-colors ${tab === "RECON" ? "bg-card text-foreground shadow" : "text-muted-foreground"}`}
+          >
+            Incidents ({disputes.length})
+          </button>
+          <button
+            onClick={() => setTab("AUDIT")}
+            className={`rounded-md px-2.5 py-1 text-[10px] font-semibold transition-colors ${tab === "AUDIT" ? "bg-card text-foreground shadow" : "text-muted-foreground"}`}
+          >
+            Audit Log ({auditLogs.length})
+          </button>
+        </div>
+      </div>
+
+      {tab === "RECON" ? (
+        <>
+          <div className="grid grid-cols-3 gap-2 px-5 pt-3.5 text-center text-[11px]">
+            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] py-2">
+              <div className="font-mono text-base font-bold text-emerald-300">{healedCount}</div>
+              <div className="text-[10px] text-muted-foreground">Auto-Healed</div>
+            </div>
+            <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.06] py-2">
+              <div className="font-mono text-base font-bold text-amber-300">{activeCount}</div>
+              <div className="text-[10px] text-muted-foreground">Disputes Escalated</div>
+            </div>
+            <div className="rounded-lg border border-border bg-muted/20 py-2">
+              <div className="font-mono text-base font-bold text-foreground">≥ 0.92</div>
+              <div className="text-[10px] text-muted-foreground">Fuzzy Threshold</div>
+            </div>
+          </div>
+
+          <div className="max-h-[410px] space-y-2.5 overflow-y-auto p-5">
+            <AnimatePresence initial={false}>
+              {disputes.length === 0 && (
+                <div className="rounded-xl border border-dashed border-border py-10 text-center text-xs text-muted-foreground">
+                  <Sparkles className="mx-auto mb-2 h-6 w-6 text-emerald-400/50" />
+                  No reconciliation exceptions yet.<br />Trigger <strong>Telco Timeout</strong> to watch fuzzy USSD self-healing & dispute briefs in action.
+                </div>
+              )}
+              {disputes.map((d) => {
+                const isHealed = d.status === "RECONCILED";
+                const isDisputed = d.status === "DISPUTE_FILED";
+                const isOpen = expanded === d.id;
+                return (
+                  <motion.div
+                    key={d.id}
+                    layout
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className={`rounded-xl border p-3 transition-colors ${
+                      isHealed ? "border-emerald-500/25 bg-emerald-500/[0.04]" : isDisputed ? "border-amber-500/25 bg-amber-500/[0.04]" : "border-orange-500/30 bg-orange-500/[0.05]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] font-semibold text-muted-foreground">{d.id}</span>
+                          <Badge variant={isHealed ? "success" : isDisputed ? "warning" : "danger"}>
+                            {isHealed ? "RECONCILED" : isDisputed ? "DISPUTE FILED" : d.status}
+                          </Badge>
+                        </div>
+                        <div className="mt-1.5 font-mono text-sm font-semibold text-foreground">
+                          {formatCurrency(d.amount, d.currency)} <span className="text-[11px] font-normal text-muted-foreground">· {d.rail}</span>
+                        </div>
+                      </div>
+                      <div className="text-right font-mono text-[10px] text-muted-foreground">
+                        {formatTime(d.created_at)}
+                        {d.fuzzy_score > 0 && <div className="mt-1 text-teal-300">score {d.fuzzy_score.toFixed(3)}</div>}
+                      </div>
+                    </div>
+
+                    {isHealed && d.matched_callback_ref && (
+                      <div className="mt-2 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[10px] text-emerald-300">
+                        {d.transaction_ref} ⇄ matched USSD {d.matched_callback_ref}
+                      </div>
+                    )}
+
+                    {isDisputed && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <a
+                          href={api.disputeBriefUrl(d.id)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-2.5 py-1.5 text-[10px] font-bold text-slate-950 transition-colors hover:bg-amber-400"
+                        >
+                          <Download className="h-3 w-3" /> Download Dispute Brief
+                        </a>
+                        <button
+                          onClick={() => setExpanded(isOpen ? null : d.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-background/50 px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+                        >
+                          <FileJson className="h-3 w-3" /> DisputePacket JSON
+                          <ChevronDown className={`h-3 w-3 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                        </button>
+                      </div>
+                    )}
+
+                    {isOpen && d.dispute_packet && (
+                      <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-[#060b14] p-2.5 font-mono text-[9.5px] leading-relaxed text-slate-300">
+                        {JSON.stringify(d.dispute_packet, null, 2)}
+                      </pre>
+                    )}
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+        </>
+      ) : (
+        <div className="max-h-[468px] space-y-2 overflow-y-auto p-5">
+          {auditLogs.map((a) => (
+            <div
+              key={a.id}
+              className={`rounded-xl border p-2.5 text-xs ${
+                a.severity === "CRITICAL" ? "border-rose-500/30 bg-rose-500/[0.06]" : a.severity === "WARN" ? "border-amber-500/25 bg-amber-500/[0.05]" : "border-border bg-background/30"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {a.severity === "CRITICAL" ? <ShieldAlert className="h-3.5 w-3.5 text-rose-400" /> : <span className={`h-2 w-2 rounded-full ${a.severity === "WARN" ? "bg-amber-400" : "bg-emerald-400"}`} />}
+                  <span className="font-mono text-[10px] font-bold text-foreground">{a.action}</span>
+                </div>
+                <span className="font-mono text-[10px] text-muted-foreground">{formatTime(a.created_at)}</span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{a.detail}</p>
+              <div className="mt-1 font-mono text-[9px] text-muted-foreground/70">{a.actor} · {a.category}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
