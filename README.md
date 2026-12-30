@@ -3,14 +3,16 @@
 </div>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge&logo=opensourceinitiative&logoColor=white" alt="License: MIT" /></a>
-  <a href="backend/"><img src="https://img.shields.io/badge/Python-3.12-38BDF8?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12" /></a>
-  <a href="frontend/"><img src="https://img.shields.io/badge/Next.js-15-0B1220?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15" /></a>
-  <a href="contracts/"><img src="https://img.shields.io/badge/Solidity-0.8.24-A78BFA?style=for-the-badge&logo=solidity&logoColor=white" alt="Solidity 0.8.24" /></a>
-  <a href="backend/app/agents/graph.py"><img src="https://img.shields.io/badge/LangGraph-Cyclic%20StateGraph-10B981?style=for-the-badge&logo=langchain&logoColor=white" alt="LangGraph" /></a>
-  <a href="#6-testing--verification"><img src="https://img.shields.io/badge/Tests-13%20Hardhat%20%2B%2025%20Pytest-FBBF24?style=for-the-badge&logo=githubactions&logoColor=white" alt="13 Hardhat + 25 Pytest tests passing" /></a>
-  <a href="#5-quickstart-local-zero-key-out-of-the-box"><img src="https://img.shields.io/badge/Zero--Key-Demo%20Ready-22D3EE?style=for-the-badge&logo=gnubash&logoColor=0B1220" alt="Zero-Key Demo Ready" /></a>
-  <a href="docs/LedgerPulse_Pitch_Deck.pdf"><img src="https://img.shields.io/badge/Docs-Deck%20%2B%20Demo%20Video-F472B6?style=for-the-badge&logo=googleslides&logoColor=white" alt="Deck + Demo Video" /></a>
+  <a href="LICENSE"><img src="docs/assets/badges/license-mit.svg" alt="License: MIT" height="28" /></a>
+  <a href="backend/"><img src="docs/assets/badges/python.svg" alt="Python 3.12" height="28" /></a>
+  <a href="frontend/"><img src="docs/assets/badges/nextjs.svg" alt="Next.js 15" height="28" /></a>
+  <a href="contracts/"><img src="docs/assets/badges/solidity.svg" alt="Solidity 0.8.24" height="28" /></a>
+  <a href="backend/app/agents/graph.py"><img src="docs/assets/badges/langgraph.svg" alt="LangGraph cyclic StateGraph" height="28" /></a>
+  <a href="backend/app/adapters/mobile_money.py"><img src="docs/assets/badges/rails.svg" alt="5 African rails + EVM vault" height="28" /></a>
+  <br />
+  <a href="#6-testing--verification"><img src="docs/assets/badges/tests.svg" alt="13 Hardhat + 25 Pytest tests passing" height="28" /></a>
+  <a href="#5-quickstart-local-zero-key-out-of-the-box"><img src="docs/assets/badges/zerokey.svg" alt="Zero-Key demo ready" height="28" /></a>
+  <a href="docs/LedgerPulse_Pitch_Deck.pdf"><img src="docs/assets/badges/docs.svg" alt="Deck + demo video" height="28" /></a>
 </p>
 
 <div align="center">
