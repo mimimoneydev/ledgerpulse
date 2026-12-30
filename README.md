@@ -4,6 +4,17 @@ Built for the **Zyrelyx Global AI Hackathon** ($7,000 Grand Laureate target). Le
 
 ---
 
+## Deliverables & Links
+
+- **Pitch Deck (PDF, 12 slides):** [`docs/LedgerPulse_Pitch_Deck.pdf`](docs/LedgerPulse_Pitch_Deck.pdf)
+- **Pitch Deck (editable PPTX):** [`docs/LedgerPulse_Pitch_Deck.pptx`](docs/LedgerPulse_Pitch_Deck.pptx)
+- **Demo Video (2m 46s, narrated 1080p):** attached to the [v1.0.0 release](../../releases/tag/v1.0.0) (also `LedgerPulse_Hackathon_Demo.mp4`)
+- **Screenshots:** [`docs/screenshot-ecdsa-signoff.png`](docs/screenshot-ecdsa-signoff.png) · [`docs/screenshot-rogue-block.png`](docs/screenshot-rogue-block.png) · [`docs/screenshot-forecast-directive.png`](docs/screenshot-forecast-directive.png)
+
+> **Security note on demo keys:** `frontend/src/lib/contracts/demoControllers.json` and `backend/app/config.py` contain the publicly known deterministic **Hardhat test accounts** (derived from the standard `test test ... junk` mnemonic). They exist only so the local demo HITL flow works with one command and hold **zero real value**. For any deployment, replace them via `EVM_OWNER_KEY` / `EVM_AGENT_KEY` / real controller wallets. Never commit production keys, `.env` files, or funded Sepolia private keys.
+
+---
+
 ## 1. Architecture Overview
 
 ```mermaid
