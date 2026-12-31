@@ -10,7 +10,7 @@
   <a href="backend/app/agents/graph.py"><img src="docs/assets/badges/langgraph.svg" alt="LangGraph cyclic StateGraph" height="28" /></a>
   <a href="backend/app/adapters/mobile_money.py"><img src="docs/assets/badges/rails.svg" alt="5 African rails + EVM vault" height="28" /></a>
   <br />
-  <a href="#6-testing--verification"><img src="docs/assets/badges/tests.svg" alt="13 Hardhat + 25 Pytest tests passing" height="28" /></a>
+  <a href="#6-testing--verification"><img src="docs/assets/badges/tests.svg" alt="13 Hardhat + 37 Pytest tests passing" height="28" /></a>
   <a href="#5-quickstart-local-zero-key-out-of-the-box"><img src="docs/assets/badges/zerokey.svg" alt="Zero-Key demo ready" height="28" /></a>
   <a href="docs/LedgerPulse_Pitch_Deck.pdf"><img src="docs/assets/badges/docs.svg" alt="Deck + demo video" height="28" /></a>
 </p>
@@ -44,8 +44,8 @@ Built for the **Zyrelyx Global AI Hackathon** ($7,000 Grand Laureate target). Le
 | Deliverable | Link |
 |---|---|
 | **Live hosted demo (WorkBuddy Sites)** | [**Open LedgerPulse Command Center**](https://wbapp-mvvxwe7zpnicjjmjfv9bcr.app.workbuddy.cc/?sharecode=DEB5FDKB7L) — single-origin FastAPI + exported Next.js UI, runs in zero-key deterministic mode (no secrets in the sandbox); keep the `?sharecode=` parameter when sharing |
-| **Pitch Deck — PDF (12 slides)** | [`docs/LedgerPulse_Pitch_Deck.pdf`](docs/LedgerPulse_Pitch_Deck.pdf) |
-| **Pitch Deck — editable PPTX** | [`docs/LedgerPulse_Pitch_Deck.pptx`](docs/LedgerPulse_Pitch_Deck.pptx) |
+| **Pitch Deck — PDF (14 slides)** | [`docs/LedgerPulse_Pitch_Deck.pdf`](docs/LedgerPulse_Pitch_Deck.pdf) |
+| **Pitch Deck — editable PPTX (14 slides)** | [`docs/LedgerPulse_Pitch_Deck.pptx`](docs/LedgerPulse_Pitch_Deck.pptx) |
 | **Demo Video — 4m 12s narrated, 1080p** (original demo + appended **Live Transaction Evidence** chapter) | [v1.0.0 release asset](https://github.com/mimimoneydev/ledgerpulse/releases/tag/v1.0.0) (`LedgerPulse_Hackathon_Demo.mp4`) · transcript: [`docs/evidence/video_evidence_addendum.md`](docs/evidence/video_evidence_addendum.md) |
 | **Architecture diagram (animated GIF / static PNG)** | [`docs/assets/architecture.gif`](docs/assets/architecture.gif) · [`docs/assets/architecture.png`](docs/assets/architecture.png) |
 | **Data-flow diagram (animated GIF / static PNG)** | [`docs/assets/dataflow.gif`](docs/assets/dataflow.gif) · [`docs/assets/dataflow.png`](docs/assets/dataflow.png) |
@@ -197,29 +197,35 @@ ledgerpulse/
 ├── render.yaml                       # Render blueprint: FastAPI + persistent /var/data disk
 ├── scripts/deploy_sepolia.sh         # One-command Sepolia deploy + Etherscan verify
 ├── docs/
-│   ├── LedgerPulse_Pitch_Deck.pdf    # 12-slide judge deck (PDF)
-│   ├── LedgerPulse_Pitch_Deck.pptx   # 12-slide judge deck (editable)
+│   ├── LedgerPulse_Pitch_Deck.pdf    # 14-slide judge deck (PDF)
+│   ├── LedgerPulse_Pitch_Deck.pptx   # 14-slide judge deck (editable)
+│   ├── EVALUATION.md · eval_report.json   # agent eval report (offline suite + live LLM run)
+│   ├── live_proofs.json              # live proofs: Sepolia vault/tx + MTN MoMo sandbox + Paystack test transfer
+│   ├── evidence/                     # runtime evidence bundle: live API captures, provider receipts, Etherscan
+│   │                                 #   checks, logs, live_transactions.json, video addendum transcript
 │   ├── assets/                       # cover.png · stats.gif · architecture.gif · dataflow.gif (+ static PNGs)
 │   └── screenshot-*.png              # ECDSA sign-off · rogue block · forecast + directive
+│                                     #   · supervisor tool-calling · supervisor DAG
 ├── contracts/                        # Solidity ^0.8.24 · Hardhat · OpenZeppelin · ethers v6
 │   ├── contracts/{MockUSDC,LedgerPulseTreasuryVault}.sol
 │   ├── scripts/{deploy,verify}.ts    # Deploy + export addresses/ABIs; Etherscan verification
 │   └── test/TreasuryVault.test.ts    # 13 unit tests (caps, ECDSA, RBAC, replay, limits, pause)
 ├── backend/                          # Python 3.12 · FastAPI · LangGraph · SQLAlchemy async · web3.py
-│   ├── scripts/provision_mtn_sandbox.py
-│   ├── tests/{conftest,test_backend,test_p1_features}.py    # 25 tests
+│   ├── scripts/{provision_mtn_sandbox,eval_agents,live_proofs}.py
+│   ├── tests/{conftest,test_backend,test_p1_features,test_p1_supervisor}.py   # 37 tests
 │   └── app/
 │       ├── {main,config,database,models,schemas,serializers,runtime}.py
 │       ├── resilience/{idempotency,circuit_breaker,policy_guard}.py
 │       ├── adapters/{base,mobile_money,banking_rails,web3_vault}.py
 │       └── agents/{state,graph,forecast_agent,routing_agent,recon_agent,executor,
-│                   llm_client,llm_planner,fx_service,forecast_model}.py
+│                   llm_client,llm_planner,llm_supervisor,supervisor_tools,recon_investigator,
+│                   fx_service,forecast_model}.py
 └── frontend/                         # Next.js 15 App Router · Tailwind · Recharts · shadcn-style UI
     └── src/
         ├── app/{layout,page}.tsx
         ├── components/{HeaderBar,LiquidityMatrix,TelemetryChart,ChaosControlPanel,AgentTraceDAG,
         │               PolicyApprovalModal,LedgerJournalTable,ReconDisputeFeed,DirectiveBar}.tsx
-        └── lib/{api,formatters}.ts
+        └── lib/{api,formatters}.ts · lib/contracts/   # deployment.json, ABIs, demoControllers.json
 ```
 
 ---
