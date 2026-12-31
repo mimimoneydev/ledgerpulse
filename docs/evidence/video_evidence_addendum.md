@@ -1,6 +1,6 @@
 # Video Evidence Addendum — transcript & timestamps
 
-_Appended chapter of `LedgerPulse_Hackathon_Demo.mp4` (release v1.0.0). Original demo (0:00–2:46.6) is untouched; the evidence chapter runs 2:46.6–4:12.1 (85.5 s)._
+_Appended chapter of `LedgerPulse_Hackathon_Demo.mp4` (release v1.1.0). Original demo (0:00–2:46.6) is untouched; the evidence chapter runs 2:46.6–4:12.1 (85.5 s)._
 
 | Time (video) | Narration / caption |
 |---|---|
