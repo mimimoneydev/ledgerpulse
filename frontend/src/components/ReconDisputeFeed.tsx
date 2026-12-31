@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Download, FileJson, GitCompareArrows, Radio, Send, ShieldAlert, Sparkles } from "lucide-react";
+import { Bot, CheckCircle2, ChevronDown, Download, FileJson, GitCompareArrows, Loader2, Radio, Send, ShieldAlert, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { AuditLog, Dispute } from "@/lib/api";
-import { api } from "@/lib/api";
+import { api, type InvestigationResponse } from "@/lib/api";
 import { formatCurrency, formatTime } from "@/lib/formatters";
 
 interface Props {
@@ -21,6 +21,28 @@ export function ReconDisputeFeed({ disputes, auditLogs }: Props) {
   const [hookSecret, setHookSecret] = useState("ledgerpulse-webhook-dev-secret");
   const [hookStatus, setHookStatus] = useState<string | null>(null);
   const [showHookLab, setShowHookLab] = useState(false);
+  const [invMap, setInvMap] = useState<Record<string, InvestigationResponse>>({});
+  const [invBusy, setInvBusy] = useState<string | null>(null);
+
+  async function investigate(id: string, autoApply: boolean) {
+    if (invBusy) return;
+    setInvBusy(id + (autoApply ? ":apply" : ":review"));
+    try {
+      const out = await api.investigateDispute(id, autoApply);
+      setInvMap((m) => ({ ...m, [id]: out }));
+    } catch (e: any) {
+      setInvMap((m) => ({
+        ...m,
+        [id]: {
+          incident_id: id, verdict: { action: "ESCALATE", matched_receipt_id: null, confidence: 0, rationale: e?.message || "Investigation failed", evidence: [] },
+          verdict_source: "error", planner_mode: "error", llm_used: false, deterministic_score: 0, candidates: [],
+          applied: false, apply_reason: e?.message || "Investigation failed", latency_ms: 0,
+        },
+      }));
+    } finally {
+      setInvBusy(null);
+    }
+  }
 
   async function sendWebhook() {
     try {
@@ -105,6 +127,8 @@ export function ReconDisputeFeed({ disputes, auditLogs }: Props) {
                 const isHealed = d.status === "RECONCILED";
                 const isDisputed = d.status === "DISPUTE_FILED";
                 const isOpen = expanded === d.id;
+                const inv: InvestigationResponse | undefined = invMap[d.id] || (d.dispute_packet?.investigation as InvestigationResponse | undefined);
+                const invBusyHere = invBusy?.startsWith(d.id);
                 return (
                   <motion.div
                     key={d.id}
@@ -156,6 +180,54 @@ export function ReconDisputeFeed({ disputes, auditLogs }: Props) {
                           <FileJson className="h-3 w-3" /> DisputePacket JSON
                           <ChevronDown className={`h-3 w-3 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                         </button>
+                        <button
+                          onClick={() => investigate(d.id, false)}
+                          disabled={!!invBusyHere}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/10 px-2.5 py-1.5 text-[10px] font-bold text-fuchsia-200 transition-colors hover:bg-fuchsia-500/20 disabled:opacity-60"
+                        >
+                          {invBusyHere ? <Loader2 className="h-3 w-3 animate-spin" /> : <Bot className="h-3 w-3" />} Investigate (LLM)
+                        </button>
+                      </div>
+                    )}
+
+                    {!isHealed && inv && (
+                      <div className="mt-2.5 rounded-lg border border-fuchsia-500/25 bg-fuchsia-500/[0.05] p-2.5 text-[10px]">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="flex items-center gap-1.5 font-semibold text-fuchsia-200">
+                            <Bot className="h-3 w-3" /> Recon Investigator verdict
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${inv.verdict.action === "MATCH" ? "bg-emerald-500/20 text-emerald-300" : inv.verdict.action === "REFUND" ? "bg-rose-500/20 text-rose-300" : "bg-amber-500/20 text-amber-300"}`}>
+                              {inv.verdict.action}
+                            </span>
+                            <span className="font-mono text-[9px] text-muted-foreground">conf {(inv.verdict.confidence * 100).toFixed(0)}% · det {inv.deterministic_score.toFixed(3)}</span>
+                          </div>
+                        </div>
+                        <p className="mt-1 text-[10px] leading-relaxed text-slate-300">{inv.verdict.rationale}</p>
+                        {inv.verdict.evidence.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {inv.verdict.evidence.map((ev, i) => (
+                              <span key={i} className="rounded bg-background/70 px-1.5 py-0.5 font-mono text-[9px] text-slate-400">{ev}</span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[9px] text-muted-foreground">
+                          <span>source: {inv.verdict_source} · {inv.latency_ms}ms{inv.fallback_reason ? " · fallback" : ""}</span>
+                          {inv.applied ? (
+                            <span className="flex items-center gap-1 font-bold text-emerald-300"><CheckCircle2 className="h-3 w-3" /> SUSPENSE RELEASED</span>
+                          ) : inv.verdict.action === "MATCH" ? (
+                            <button
+                              onClick={() => investigate(d.id, true)}
+                              disabled={!!invBusyHere}
+                              className="rounded bg-emerald-500 px-2 py-1 font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
+                            >
+                              {invBusyHere ? "Releasing…" : "Apply & Release Suspense"}
+                            </button>
+                          ) : (
+                            <span className="text-amber-300/80">suspense held — {inv.apply_reason}</span>
+                          )}
+                        </div>
+                        {inv.applied && <div className="mt-1 text-[9.5px] text-emerald-300">{inv.apply_reason}</div>}
                       </div>
                     )}
 

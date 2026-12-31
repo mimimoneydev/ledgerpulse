@@ -1,4 +1,9 @@
-"""Agent 3: Fuzzy USSD/webhook reconciliation & self-healing dispute engine."""
+"""Agent 3: Fuzzy USSD/webhook reconciliation & self-healing dispute engine.
+
+Also exposes reusable suspense-release logic for the LLM Recon Investigator.
+Reconciliation scans both AMBIGUOUS_TIMEOUT and DISPUTED legs so late SUCCESSFUL callbacks can
+still heal a timeout that was escalated to a DisputePacket earlier.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -18,10 +23,97 @@ from ..runtime import bus
 from ..serializers import dispute_to_dict, journal_to_dict
 
 MATCH_THRESHOLD = 0.92
+OPEN_TIMEOUT_STATUSES = ("AMBIGUOUS_TIMEOUT", "DISPUTED")
 
 
 def _perturb_hint(a: str, b: str) -> int:
     return sum(1 for x, y in zip(a, b) if x != y)
+
+
+def score_receipt_candidate(tx_ref: str, tx_amount: float, tx_rail: str, tx_currency: str, receipt: ReconReceipt) -> dict[str, Any]:
+    """Deterministic candidate score: 0.65*ref similarity + 0.35*amount accuracy + rail bonus."""
+    ref_ratio = SequenceMatcher(None, tx_ref, receipt.receipt_ref).ratio()
+    amt_score = max(0.0, 1.0 - abs(receipt.amount - tx_amount) / max(tx_amount, 1.0))
+    rail_bonus = 0.05 if receipt.rail == tx_rail else -0.15
+    score = round(min(1.0, 0.65 * ref_ratio + 0.35 * amt_score + rail_bonus), 4)
+    currency_ok = receipt.currency == tx_currency
+    return {
+        "receipt_id": receipt.id, "receipt_ref": receipt.receipt_ref, "rail": receipt.rail,
+        "amount": receipt.amount, "currency": receipt.currency, "source": receipt.source,
+        "ref_ratio": round(ref_ratio, 4), "amt_score": round(amt_score, 4), "rail_bonus": rail_bonus,
+        "score": score, "currency_ok": currency_ok,
+    }
+
+
+async def release_suspense_for_transaction(
+    session, tx: PaymentTransaction, inc: Incident, receipt: ReconReceipt,
+    *, score: float, ref_ratio: float, actor: str = "RECON_AGENT",
+) -> list[JournalEntry]:
+    """Release a matched suspense hold to the destination account in one balanced journal group.
+
+    Caller must hold ledger_write_lock and be inside a session transaction.
+    Safe for both AMBIGUOUS_TIMEOUT and DISPUTED legs; idempotency key RECON:<tx idempotency>
+    prevents any double release.
+    """
+    dest_acct = await session.get(Account, tx.to_account_id)
+    dst_cur = dest_acct.currency if dest_acct else tx.currency
+    if dst_cur == tx.currency:
+        rel_legs = [
+            {"account_id": f"SUSPENSE_{tx.currency}", "direction": "DEBIT", "amount": tx.amount, "currency": tx.currency, "counterparty_account_id": tx.to_account_id},
+            {"account_id": tx.to_account_id, "direction": "CREDIT", "amount": tx.amount, "currency": tx.currency, "counterparty_account_id": f"SUSPENSE_{tx.currency}"},
+        ]
+    else:
+        dst_amt = from_usd(to_usd(tx.amount, tx.currency), dst_cur)
+        rel_legs = [
+            {"account_id": f"SUSPENSE_{tx.currency}", "direction": "DEBIT", "amount": tx.amount, "currency": tx.currency, "counterparty_account_id": f"FX_{tx.currency}"},
+            {"account_id": f"FX_{tx.currency}", "direction": "CREDIT", "amount": tx.amount, "currency": tx.currency, "counterparty_account_id": f"SUSPENSE_{tx.currency}"},
+            {"account_id": f"FX_{dst_cur}", "direction": "DEBIT", "amount": dst_amt, "currency": dst_cur, "counterparty_account_id": tx.to_account_id},
+            {"account_id": tx.to_account_id, "direction": "CREDIT", "amount": dst_amt, "currency": dst_cur, "counterparty_account_id": f"FX_{dst_cur}"},
+        ]
+    created = await post_journal_group(
+        session,
+        rel_legs,
+        idempotency_key=hashlib.sha256(f"RECON:{tx.idempotency_key}".encode()).hexdigest(),
+        reference=f"REC-{tx.external_ref}",
+        memo=f"Fuzzy USSD match {receipt.receipt_ref} (score {score:.2f}) — suspense released to {tx.to_account_id}",
+        plan_id=tx.plan_id, status="POSTED",
+    )
+    susp_entries = (await session.execute(select(JournalEntry).where(
+        JournalEntry.account_id == f"SUSPENSE_{tx.currency}", JournalEntry.amount == tx.amount, JournalEntry.direction == "CREDIT"
+    ))).scalars().all()
+    for se in susp_entries:
+        if se.status != "RECONCILED":
+            se.status = "RECONCILED"
+            break
+
+    prev_inc_status = inc.status
+    prev_packet: dict[str, Any] = {}
+    try:
+        prev_packet = json.loads(inc.dispute_packet_json or "{}")
+    except Exception:
+        prev_packet = {}
+
+    receipt.matched = True
+    tx.status = "RECONCILED"
+    tx.note = f"Auto-reconciled to USSD callback {receipt.receipt_ref} (fuzzy score {score:.2f})"
+    inc.status = "RECONCILED"
+    inc.fuzzy_score = score
+    inc.matched_callback_ref = receipt.receipt_ref
+    inc.resolved_at = datetime.now(timezone.utc)
+    resolution: dict[str, Any] = {
+        "resolution": "AUTO_RECONCILED",
+        "resolved_by": actor,
+        "expected_ref": tx.external_ref,
+        "callback_ref": receipt.receipt_ref,
+        "fuzzy_score": score,
+        "reference_similarity": round(ref_ratio, 4),
+        "clearing_journal_group": created[0].journal_group_id,
+        "previous_incident_status": prev_inc_status,
+    }
+    if prev_packet and prev_inc_status == "DISPUTE_FILED":
+        resolution["original_packet"] = prev_packet
+    inc.dispute_packet_json = json.dumps(resolution)
+    return created
 
 
 async def run_reconciliation(state: dict[str, Any]) -> dict[str, Any]:
@@ -51,9 +143,9 @@ async def run_reconciliation(state: dict[str, Any]) -> dict[str, Any]:
                     else:
                         clean_receipts.append(r)
 
-                # 2. Pull open ambiguous timeout transactions
+                # 2. Pull open timeout transactions — include DISPUTED so late callbacks can still heal them
                 timeouts = (await session.execute(
-                    select(PaymentTransaction).where(PaymentTransaction.status == "AMBIGUOUS_TIMEOUT")
+                    select(PaymentTransaction).where(PaymentTransaction.status.in_(list(OPEN_TIMEOUT_STATUSES)))
                 )).scalars().all()
 
                 for tx in timeouts:
@@ -74,62 +166,16 @@ async def run_reconciliation(state: dict[str, Any]) -> dict[str, Any]:
                     for r in clean_receipts:
                         if r.matched or r.currency != tx.currency:
                             continue
-                        ref_ratio = SequenceMatcher(None, tx.external_ref, r.receipt_ref).ratio()
-                        amt_score = max(0.0, 1.0 - abs(r.amount - tx.amount) / max(tx.amount, 1.0))
-                        rail_bonus = 0.05 if r.rail == tx.rail else -0.15
-                        score = round(min(1.0, 0.65 * ref_ratio + 0.35 * amt_score + rail_bonus), 4)
-                        if score > best_score:
-                            best_score = score
+                        cand = score_receipt_candidate(tx.external_ref, tx.amount, tx.rail, tx.currency, r)
+                        if cand["score"] > best_score:
+                            best_score = cand["score"]
                             best_r = r
-                            best_ref_ratio = ref_ratio
+                            best_ref_ratio = cand["ref_ratio"]
 
                     if best_r is not None and best_score >= MATCH_THRESHOLD:
-                        # Self-heal: release suspense to destination account in a balanced journal group
-                        dest_acct = await session.get(Account, tx.to_account_id)
-                        dst_cur = dest_acct.currency if dest_acct else tx.currency
-                        if dst_cur == tx.currency:
-                            rel_legs = [
-                                {"account_id": f"SUSPENSE_{tx.currency}", "direction": "DEBIT", "amount": tx.amount, "currency": tx.currency, "counterparty_account_id": tx.to_account_id},
-                                {"account_id": tx.to_account_id, "direction": "CREDIT", "amount": tx.amount, "currency": tx.currency, "counterparty_account_id": f"SUSPENSE_{tx.currency}"},
-                            ]
-                        else:
-                            dst_amt = from_usd(to_usd(tx.amount, tx.currency), dst_cur)
-                            rel_legs = [
-                                {"account_id": f"SUSPENSE_{tx.currency}", "direction": "DEBIT", "amount": tx.amount, "currency": tx.currency, "counterparty_account_id": f"FX_{tx.currency}"},
-                                {"account_id": f"FX_{tx.currency}", "direction": "CREDIT", "amount": tx.amount, "currency": tx.currency, "counterparty_account_id": f"SUSPENSE_{tx.currency}"},
-                                {"account_id": f"FX_{dst_cur}", "direction": "DEBIT", "amount": dst_amt, "currency": dst_cur, "counterparty_account_id": tx.to_account_id},
-                                {"account_id": tx.to_account_id, "direction": "CREDIT", "amount": dst_amt, "currency": dst_cur, "counterparty_account_id": f"FX_{dst_cur}"},
-                            ]
-                        created = await post_journal_group(
-                            session,
-                            rel_legs,
-                            idempotency_key=hashlib.sha256(f"RECON:{tx.idempotency_key}".encode()).hexdigest(),
-                            reference=f"REC-{tx.external_ref}",
-                            memo=f"Fuzzy USSD match {best_r.receipt_ref} (score {best_score:.2f}) — suspense released to {tx.to_account_id}",
-                            plan_id=tx.plan_id, status="POSTED",
+                        created = await release_suspense_for_transaction(
+                            session, tx, inc, best_r, score=best_score, ref_ratio=best_ref_ratio, actor="RECON_AGENT",
                         )
-                        # Update suspense hold entries for this tranche amount
-                        susp_entries = (await session.execute(select(JournalEntry).where(JournalEntry.account_id == f"SUSPENSE_{tx.currency}", JournalEntry.amount == tx.amount, JournalEntry.direction == "CREDIT"))).scalars().all()
-                        for se in susp_entries:
-                            if se.status != "RECONCILED":
-                                se.status = "RECONCILED"
-                                break
-
-                        best_r.matched = True
-                        tx.status = "RECONCILED"
-                        tx.note = f"Auto-reconciled to USSD callback {best_r.receipt_ref} (fuzzy score {best_score:.2f})"
-                        inc.status = "RECONCILED"
-                        inc.fuzzy_score = best_score
-                        inc.matched_callback_ref = best_r.receipt_ref
-                        inc.resolved_at = datetime.now(timezone.utc)
-                        inc.dispute_packet_json = json.dumps({
-                            "resolution": "AUTO_RECONCILED",
-                            "expected_ref": tx.external_ref,
-                            "callback_ref": best_r.receipt_ref,
-                            "fuzzy_score": best_score,
-                            "reference_similarity": round(best_ref_ratio, 4),
-                            "clearing_journal_group": created[0].journal_group_id,
-                        })
                         reconciled_items.append({
                             "incident_id": inc.id, "expected_ref": tx.external_ref, "matched_ref": best_r.receipt_ref,
                             "fuzzy_score": best_score, "amount": tx.amount, "currency": tx.currency,
@@ -137,6 +183,11 @@ async def run_reconciliation(state: dict[str, Any]) -> dict[str, Any]:
                         })
                         bus.publish("recon", {"status": "RECONCILED", "incident": dispute_to_dict(inc)})
                     else:
+                        # Already escalated earlier — keep the existing DisputePacket, only refresh best score
+                        if inc.status == "DISPUTE_FILED":
+                            if best_score > (inc.fuzzy_score or 0.0):
+                                inc.fuzzy_score = round(best_score, 4)
+                            continue
                         sla_due = (datetime.now(timezone.utc) + timedelta(hours=4)).isoformat()
                         pkt = {
                             "packet_version": "LP-DISPUTE-2.0",

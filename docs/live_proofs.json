@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-12-31T07:07:06.388093+00:00",
+  "results": [
+    {
+      "proof": "sepolia",
+      "ok": true,
+      "rpc_host": "ethereum-sepolia-rpc.publicnode.com",
+      "connected": true,
+      "chain_id": 11155111,
+      "vault_address": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+      "vault_has_code": true,
+      "explorer_url": "https://sepolia.etherscan.io/address/0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+      "vault_usdc_balance": 114999.0,
+      "settlement_tx": {
+        "tx_hash": "0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36",
+        "status": 1,
+        "block_number": 12447572,
+        "gas_used": 338679,
+        "logs": 2,
+        "explorer_url": "https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36"
+      }
+    },
+    {
+      "proof": "mtn_sandbox",
+      "ok": false,
+      "error": "MTN_MOMO_SUBSCRIPTION_KEY / MTN_MOMO_API_USER / MTN_MOMO_API_KEY not set"
+    },
+    {
+      "proof": "paystack",
+      "ok": false,
+      "error": "PAYSTACK_SECRET_KEY not set"
+    }
+  ]
+}

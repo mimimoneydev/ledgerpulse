@@ -435,12 +435,16 @@ async def run_cycle(
     amount_usd: float | None = None,
     external_text: str | None = None,
     directive_constraints: dict[str, Any] | None = None,
+    pre_trace: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     cycle_id = f"CYC-{datetime.now().strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
     plan_id = f"PLAN-{secrets.token_hex(4).upper()}"
     TRACE_BUFFER[plan_id] = []
 
     bus.publish("cycle_start", {"cycle_id": cycle_id, "plan_id": plan_id, "trigger": trigger})
+    if pre_trace:
+        # Upstream planning trace (e.g. LLM Supervisor native tool-calling events) emitted before the graph starts
+        _emit_trace({"plan_id": plan_id, "cycle_id": cycle_id}, pre_trace)
     initial: dict[str, Any] = {
         "cycle_id": cycle_id, "plan_id": plan_id, "trigger": trigger,
         "target_account_id": target_account_id, "amount_usd": amount_usd,

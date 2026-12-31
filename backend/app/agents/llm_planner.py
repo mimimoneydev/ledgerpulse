@@ -44,7 +44,7 @@ def _extract_amount_after(text: str, anchor_words: list[str]) -> float | None:
 def _extract_generic_amount(text: str) -> float | None:
     t = text.lower()
     # Prefer $ amounts first, then generic k/m expressions
-    for pat in [r"\$\s*([\d,]+(?:\.\d+)?)\s*(k|m|million|thousand)?", r"\b([\d,]+(?:\.\d+)?)\s*(k|m)\b", r"\b([\d]{2,}(?:,\d{3})*(?:\.\d+)?)\b"]:
+    for pat in [r"\$\s*([\d,]+(?:\.\d+)?)\s*(k|m|million|thousand)?", r"\b([\d,]+(?:\.\d+)?)\s*(k|m)\b", r"\b(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\b"]:
         m = re.search(pat, t)
         if m:
             v = float(m.group(1).replace(",", ""))
@@ -101,6 +101,44 @@ def deterministic_parse_directive(text: str, valid_account_ids: list[str]) -> di
     }
 
 
+def clamp_and_validate_directive(raw: dict[str, Any], valid_accounts: list[dict[str, Any]]) -> dict[str, Any]:
+    """Validate raw directive JSON with Pydantic and apply server-side guard clamping.
+
+    Shared by the fast planner and the LLM tool-calling Supervisor. Returns:
+      {ok: True, directive: TreasuryDirective, notes: [str]}
+      {ok: False, schema_error: str}  (raw did not match the schema at all)
+      {ok: False, target_rejected: True, message: str, notes: [...]}  (invalid corridor target)
+    """
+    valid_ids = [a["id"] for a in valid_accounts if not a.get("is_system")]
+    valid_targets = [a["id"] for a in valid_accounts if not a.get("is_system") and a["id"] != "USDC_VAULT"]
+    try:
+        candidate = TreasuryDirective.model_validate(raw)
+    except Exception as exc:
+        return {"ok": False, "schema_error": str(exc), "directive": None, "notes": []}
+    if candidate.target_account_id not in valid_targets:
+        return {
+            "ok": False, "target_rejected": True, "directive": None, "notes": ["TARGET_ACCOUNT_REJECTED"],
+            "message": f"Target '{candidate.target_account_id}' is not an eligible treasury corridor account.",
+        }
+    notes: list[str] = []
+    if candidate.amount_usd > HARD_DIRECTIVE_CAP_USD:
+        notes.append(f"GUARDRAIL CLAMP: directive target ${candidate.amount_usd:,.2f} capped at ${HARD_DIRECTIVE_CAP_USD:,.2f} planner ceiling.")
+        candidate.amount_usd = HARD_DIRECTIVE_CAP_USD
+    if candidate.max_total_budget_usd > MAX_BUDGET_CAP_USD:
+        notes.append(f"GUARDRAIL CLAMP: budget ${candidate.max_total_budget_usd:,.2f} capped at ${MAX_BUDGET_CAP_USD:,.2f}.")
+        candidate.max_total_budget_usd = MAX_BUDGET_CAP_USD
+    if candidate.max_total_budget_usd < candidate.amount_usd:
+        notes.append(f"Budget raised from ${candidate.max_total_budget_usd:,.2f} to match clamped target ${candidate.amount_usd:,.2f}.")
+        candidate.max_total_budget_usd = candidate.amount_usd
+    clean_pref = [s for s in candidate.source_preference if s in valid_ids and s != candidate.target_account_id]
+    if len(clean_pref) != len(candidate.source_preference):
+        notes.append("Dropped invalid source_preference entries not matching seeded internal account IDs.")
+    candidate.source_preference = clean_pref
+    candidate.rationale = (candidate.rationale or "")[:380]
+    candidate = TreasuryDirective.model_validate(candidate.model_dump())
+    return {"ok": True, "directive": candidate, "notes": notes}
+
+
 async def plan_treasury_directive(text: str, valid_accounts: list[dict[str, Any]]) -> dict[str, Any]:
     """Returns {accepted, directive, guardrail_notes, planner_mode, injection_scan, message}."""
     # Zero-trust: screen NL directive text BEFORE planner invocation (never feed injection to LLM unscreened!)
@@ -137,42 +175,31 @@ async def plan_treasury_directive(text: str, valid_accounts: list[dict[str, Any]
             "message": raw["error"], "directive": None, "guardrail_notes": [], "planner_mode": planner_mode,
         }
 
-    try:
-        candidate = TreasuryDirective.model_validate(raw)
-    except Exception as exc:
-        # Fallback to deterministic parser if LLM emitted invalid schema
-        fallback = deterministic_parse_directive(text, valid_targets)
-        if "error" in fallback:
+    res = clamp_and_validate_directive(raw, valid_accounts)
+    if not res["ok"]:
+        if res.get("schema_error"):
+            # Fallback to deterministic parser if LLM emitted invalid schema
+            fallback = deterministic_parse_directive(text, valid_targets)
+            if "error" in fallback:
+                return {
+                    "accepted": False, "prompt_injection_blocked": False, "injection_scan": scan,
+                    "message": f"Planner schema validation failed: {res['schema_error'][:160]}", "directive": None, "guardrail_notes": [], "planner_mode": planner_mode,
+                }
+            planner_mode = f"{planner_mode}:schema_fallback_to_parser"
+            res = clamp_and_validate_directive(fallback, valid_accounts)
+            if not res["ok"]:
+                return {
+                    "accepted": False, "prompt_injection_blocked": False, "injection_scan": scan,
+                    "message": res.get("message") or f"Planner schema validation failed: {str(res.get('schema_error'))[:160]}",
+                    "directive": None, "guardrail_notes": res.get("notes", []), "planner_mode": planner_mode,
+                }
+        else:
             return {
                 "accepted": False, "prompt_injection_blocked": False, "injection_scan": scan,
-                "message": f"Planner schema validation failed: {str(exc)[:160]}", "directive": None, "guardrail_notes": [], "planner_mode": planner_mode,
+                "message": res.get("message", "Target rejected."), "directive": None, "guardrail_notes": res.get("notes", ["TARGET_ACCOUNT_REJECTED"]), "planner_mode": planner_mode,
             }
-        candidate = TreasuryDirective.model_validate(fallback)
-        planner_mode = f"{planner_mode}:schema_fallback_to_parser"
-
-    notes: list[str] = []
-    # Server-side guard clamping (never trust LLM amounts/budgets)
-    if candidate.target_account_id not in valid_targets:
-        return {
-            "accepted": False, "prompt_injection_blocked": False, "injection_scan": scan,
-            "message": f"Target '{candidate.target_account_id}' is not an eligible treasury corridor account.", "directive": None, "guardrail_notes": ["TARGET_ACCOUNT_REJECTED"], "planner_mode": planner_mode,
-        }
-    if candidate.amount_usd > HARD_DIRECTIVE_CAP_USD:
-        notes.append(f"GUARDRAIL CLAMP: directive target ${candidate.amount_usd:,.2f} capped at ${HARD_DIRECTIVE_CAP_USD:,.2f} planner ceiling.")
-        candidate.amount_usd = HARD_DIRECTIVE_CAP_USD
-    if candidate.max_total_budget_usd > MAX_BUDGET_CAP_USD:
-        notes.append(f"GUARDRAIL CLAMP: budget ${candidate.max_total_budget_usd:,.2f} capped at ${MAX_BUDGET_CAP_USD:,.2f}.")
-        candidate.max_total_budget_usd = MAX_BUDGET_CAP_USD
-    if candidate.max_total_budget_usd < candidate.amount_usd:
-        notes.append(f"Budget raised from ${candidate.max_total_budget_usd:,.2f} to match clamped target ${candidate.amount_usd:,.2f}.")
-        candidate.max_total_budget_usd = candidate.amount_usd
-    # Filter source_preference to real non-system accounts (no arbitrary wallets!)
-    clean_pref = [s for s in candidate.source_preference if s in valid_ids and s != candidate.target_account_id]
-    if len(clean_pref) != len(candidate.source_preference):
-        notes.append("Dropped invalid source_preference entries not matching seeded internal account IDs.")
-    candidate.source_preference = clean_pref
-    candidate.rationale = (candidate.rationale or "")[:380]
-    candidate = TreasuryDirective.model_validate(candidate.model_dump())
+    candidate = res["directive"]
+    notes = res["notes"]
 
     return {
         "accepted": True,

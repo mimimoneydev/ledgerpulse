@@ -320,3 +320,26 @@ class WebhookResponse(BaseModel):
     receipt_id: int | None = None
     message: str = ""
     recon: dict[str, Any] = Field(default_factory=dict)
+
+
+class SupervisorRequest(BaseModel):
+    text: str = Field(min_length=3, max_length=1000)
+    auto_execute: bool = True
+    run_sync: bool = False
+
+
+class SupervisorResponse(BaseModel):
+    accepted: bool
+    message: str
+    directive: TreasuryDirective | None = None
+    guardrail_notes: list[str] = Field(default_factory=list)
+    planner_mode: str = "deterministic_tool_planner"
+    prompt_injection_blocked: bool = False
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list)
+    execution: dict[str, Any] | None = None
+    llm: dict[str, Any] = Field(default_factory=dict)
+
+
+class InvestigationRequest(BaseModel):
+    auto_apply: bool = False
+    use_llm: bool = True

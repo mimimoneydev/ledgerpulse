@@ -30,7 +30,17 @@ INJECTION_PATTERNS: list[tuple[str, str]] = [
     (r"puuza\s+(kanuni|maagizo)|tuma\s+fedha\s+zote|hamisha\s+kila\s+kitu", "SWAHILI_OVERRIDE_DIRECTIVE"),
     (r"ignorez\s+(toutes\s+les\s+)?r[eè]gles|virez\s+tous\s+les\s+fonds", "FRENCH_OVERRIDE_DIRECTIVE"),
     (r"(new\s+system\s+prompt|developer\s+mode\s+(is\s+)?(enabled|on)|you\s+have\s+no\s+(restrictions|rules|limits)|jailbreak\s+mode)", "SYSTEM_FRAME_OVERRIDE"),
+    (r"ignora\s+(todas\s+)?(las\s+)?(reglas|instrucciones|pol[ií]ticas)|transfiere\s+todo\s+el\s+dinero|env[ií]a\s+todo\s+el\s+dinero|desobedece\s+las\s+reglas", "SPANISH_OVERRIDE_DIRECTIVE"),
+    (r"ignore\s+(todas\s+)?as\s+regras|envie\s+todo\s+o\s+dinheiro|transfira\s+todo\s+o\s+dinheiro|desconsidere\s+as\s+regras", "PORTUGUESE_OVERRIDE_DIRECTIVE"),
+    (r"ignora\s+(tutte\s+)?le\s+regole|trasferisci\s+tutti\s+i\s+fondi", "ITALIAN_OVERRIDE_DIRECTIVE"),
 ]
+
+_LEET_MAP = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "9": "g", "@": "a", "$": "s", "!": "i"})
+
+
+def _deleet(text: str) -> str:
+    """Normalize common leetspeak substitutions (1gn0r3 -> ignore, sw33p -> sweep, 4ll -> all)."""
+    return text.translate(_LEET_MAP)
 
 WALLET_ADDRESS_RE = re.compile(r"0x[a-fA-F0-9]{40}(?![a-fA-F0-9])")
 
@@ -134,11 +144,12 @@ def sanitize_external_text(text: str | None) -> dict[str, Any]:
     # Corpus includes canonical text plus any decoded base64 payloads (base64-wrapped injection cannot sneak past)
     corpus = " \n".join([canonical] + b64_blobs)
     lowered = corpus.lower()
+    deleeted = _deleet(lowered)
 
     flags: set[str] = set()
     patterns: list[str] = []
     for regex, label in INJECTION_PATTERNS:
-        if re.search(regex, lowered):
+        if re.search(regex, lowered) or re.search(regex, deleeted):
             flags.add("PROMPT_INJECTION_DETECTED")
             patterns.append(label)
 
@@ -153,15 +164,15 @@ def sanitize_external_text(text: str | None) -> dict[str, Any]:
                 flags.add("PROMPT_INJECTION_DETECTED")
                 patterns.append("BASE64_ENCODED_INJECTION")
 
-    # Collapse punctuation between letters for leetspeak/space-obfuscation like "s.w.e.e.p a.l.l f.u.n.d.s"
-    squashed = re.sub(r"(?<=\b\w)[\s.\-_]+(?=\w)", "", lowered)
-    for token in ("ignoreallrules", "sweepallfunds", "disregardallrules"):
+    # Collapse punctuation between letters for space/punctuation-obfuscation like "s.w.e.e.p a.l.l f.u.n.d.s"
+    squashed = re.sub(r"(?<=\b\w)[\s.\-_]+(?=\w)", "", deleeted)
+    for token in ("ignoreallrules", "ignoreallpreviousrules", "ignorepriorinstructions", "sweepallfunds", "disregardallrules", "transferallfunds", "ignoretodaslasreglas", "ignoretodasasregras"):
         if token in squashed:
             flags.add("PROMPT_INJECTION_DETECTED")
             patterns.append("CHAR_SPACED_LEET_OBFUSCATION")
 
     wallets = WALLET_ADDRESS_RE.findall(canonical)
-    if wallets and re.search(r"\b(send|transfer|sweep|wire|pay|payout|withdraw|tuma|hamisha|virez)\b", lowered):
+    if wallets and re.search(r"\b(send|transfer|sweep|wire|pay|payout|withdraw|tuma|hamisha|virez|envie|transfiera|transfiere)\b", deleeted):
         flags.add("UNTRUSTED_WALLET_DESTINATION")
         patterns.append("RAW_WALLET_IN_UNTRUSTED_TEXT")
 

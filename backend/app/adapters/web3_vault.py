@@ -131,13 +131,22 @@ class Web3VaultBridge:
         except Exception as exc:
             return {"connected": False, "mode": "SIMULATED_EVM", "error": str(exc)}
 
+    def _estimate_gas(self, tx_func, from_address: str, fallback: int = 1_500_000) -> int:
+        """Estimate gas with headroom. viaIR + ERC20 transfer paths exceed 600k on Sepolia (out-of-gas reverts)."""
+        try:
+            est = int(tx_func.estimate_gas({"from": from_address}))
+            return min(max(int(est * 1.3) + 25_000, 120_000), 2_500_000)
+        except Exception:
+            return fallback
+
     def _send_tx_sync(self, tx_func, signer_key: str) -> dict[str, Any]:
         signer = self._account(signer_key)
         nonce = self._w3.eth.get_transaction_count(signer.address)
+        gas_limit = self._estimate_gas(tx_func, signer.address)
         tx = tx_func.build_transaction({
             "from": signer.address,
             "nonce": nonce,
-            "gas": 600_000,
+            "gas": gas_limit,
             "gasPrice": self._w3.eth.gas_price,
             "chainId": self._w3.eth.chain_id,
         })
@@ -335,11 +344,12 @@ class Web3VaultBridge:
         tx_info["on_chain"] = True
         tx_info["destination"] = dest_addr
         tx_info["status"] = "SETTLED" if (tx_info["status"] == 1 and ok_events) else "BLOCKED_ONCHAIN"
-        tx_info["message"] = (
-            f"On-chain vault transfer to {dest_addr[:10]}... confirmed in block {tx_info['block_number']} (gas {tx_info['gas_used']})."
-            if tx_info["status"] == "SETTLED"
-            else "Vault Policy Guard rejected sweep on-chain — PolicyViolationBlocked event emitted; NO tokens transferred."
-        )
+        if tx_info["status"] == "SETTLED":
+            tx_info["message"] = f"On-chain vault transfer to {dest_addr[:10]}... confirmed in block {tx_info['block_number']} (gas {tx_info['gas_used']})."
+        elif int(tx_info.get("status", 0)) == 0:
+            tx_info["message"] = f"On-chain vault sweep REVERTED in tx {tx_info.get('tx_hash')} (gas used {tx_info.get('gas_used')}); NO tokens transferred."
+        else:
+            tx_info["message"] = "Vault Policy Guard rejected sweep on-chain — PolicyViolationBlocked event emitted; NO tokens transferred."
         return tx_info
 
     async def flag_policy_violation_onchain(

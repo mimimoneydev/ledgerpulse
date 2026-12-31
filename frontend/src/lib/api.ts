@@ -264,6 +264,10 @@ export const api = {
   disputeBriefUrl: (id: string) => `${BASE}/api/disputes/${id}/brief`,
   naturalDirective: (text: string, auto_execute = true) =>
     request<DirectiveResponse>("/api/directive", { method: "POST", body: JSON.stringify({ text, auto_execute }) }),
+  supervisorPlan: (text: string, auto_execute = true, run_sync = false) =>
+    request<SupervisorResponse>("/api/supervisor/plan", { method: "POST", body: JSON.stringify({ text, auto_execute, run_sync }) }),
+  investigateDispute: (incidentId: string, auto_apply = false) =>
+    request<InvestigationResponse>(`/api/disputes/${incidentId}/investigate`, { method: "POST", body: JSON.stringify({ auto_apply, use_llm: true }) }),
   runRecon: () => request<Record<string, any>>("/api/recon/run", { method: "POST", body: "{}" }),
   postWebhookSms: (body: { text: string; receipt_ref?: string; amount?: number; currency?: string }, secret: string) =>
     request<{ accepted: boolean; quarantined: boolean; message: string; recon: Record<string, any> }>("/api/webhooks/sms", {
@@ -304,4 +308,51 @@ export interface DirectiveResponse {
   planner_mode: string;
   prompt_injection_blocked: boolean;
   execution: Record<string, any> | null;
+}
+
+
+export interface SupervisorToolCall {
+  tool: string;
+  args: Record<string, any>;
+  ok: boolean;
+  latency_ms: number;
+  summary: string;
+}
+
+export interface SupervisorResponse {
+  accepted: boolean;
+  message: string;
+  directive: DirectiveResponse["directive"];
+  guardrail_notes: string[];
+  planner_mode: string;
+  prompt_injection_blocked: boolean;
+  tool_calls: SupervisorToolCall[];
+  execution: Record<string, any> | null;
+  llm?: Record<string, any>;
+}
+
+export interface InvestigationVerdict {
+  action: "MATCH" | "ESCALATE" | "REFUND";
+  matched_receipt_id: number | null;
+  confidence: number;
+  rationale: string;
+  evidence: string[];
+}
+
+export interface InvestigationResponse {
+  incident_id: string;
+  verdict: InvestigationVerdict;
+  verdict_source: string;
+  planner_mode: string;
+  llm_used: boolean;
+  fallback_reason?: string | null;
+  deterministic_score: number;
+  matched_receipt_id?: number | null;
+  matched_receipt_ref?: string | null;
+  candidates: Array<Record<string, any>>;
+  applied: boolean;
+  apply_reason: string;
+  latency_ms: number;
+  incident_status?: string | null;
+  incident?: Dispute | null;
 }

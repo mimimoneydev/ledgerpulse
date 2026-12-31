@@ -413,7 +413,7 @@ export default function CommandCenterPage() {
               <span className={`h-2 w-2 rounded-full ${evm?.connected ? "bg-emerald-400" : "bg-sky-400"}`} />
             </div>
             <div className="mt-2 font-mono text-[10px] text-muted-foreground">
-              {evm?.mode === "LIVE_HARDHAT_EVM" ? "Hardhat · Chain 31337" : "Simulated EVM Bridge"}
+              {evm?.mode === "LIVE_SEPOLIA_EVM" ? `Sepolia · Chain ${evm?.chain_id ?? 11155111}` : evm?.mode === "LIVE_HARDHAT_EVM" ? "Hardhat · Chain 31337" : "Simulated EVM Bridge"}
             </div>
             <div className="mt-1 font-mono text-[10px] text-slate-400">
               {shortHash(evm?.contract_address, 8, 6)}
@@ -443,6 +443,7 @@ export default function CommandCenterPage() {
           }}
           onOpenEvm={() => setEvmModalOpen(true)}
           evmConnected={!!evm?.connected}
+          evmMode={evm?.mode}
         />
 
         <main className="space-y-5 px-4 pb-10 pt-5 sm:px-6">

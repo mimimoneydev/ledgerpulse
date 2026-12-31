@@ -21,6 +21,9 @@ from .agents.llm_client import classify_suspicious_text_llm, detect_llm_mode
 from .agents.fx_service import get_fx_snapshot
 from .agents.forecast_model import compute_ledger_burn_forecast
 from .agents.llm_planner import plan_treasury_directive
+from .agents.llm_supervisor import run_supervisor
+from .agents.recon_investigator import investigate_incident
+from .agents.supervisor_tools import tool_specs
 from .agents.recon_agent import run_reconciliation
 from .config import CORRIDOR_CONFIGS, FX_RATES_PER_USD, SEED_ACCOUNTS, settings
 from .database import SessionLocal, engine, reset_database, seed_database, to_usd, verify_ledger, write_audit
@@ -49,6 +52,9 @@ from .models import ReconReceipt
 from .schemas import (
     DirectiveRequest,
     DirectiveResponse,
+    InvestigationRequest,
+    SupervisorRequest,
+    SupervisorResponse,
     WebhookResponse,
     WebhookSmsRequest,
     ApprovalDecisionOut,
@@ -908,3 +914,84 @@ async def natural_language_directive(payload: DirectiveRequest):
         "guardrail_notes": res["guardrail_notes"], "planner_mode": res["planner_mode"],
         "prompt_injection_blocked": False, "execution": execution_info,
     }
+
+
+# ---------------------------------------------------------------------------
+# LLM Supervisor (native provider tool-calling) & Recon Investigator
+# ---------------------------------------------------------------------------
+
+@app.get("/api/supervisor/tools")
+async def supervisor_tools():
+    return {
+        "llm": detect_llm_mode(),
+        "tools": tool_specs(),
+        "tool_order_fallback": ["get_balances", "get_fx_rates", "get_burn_forecast", "list_rails_health", "get_open_timeouts"],
+        "guardrail_policy": "Supervisor tools are read-only. Only deterministic Routing + Policy Guard + Execution can move funds.",
+    }
+
+
+@app.post("/api/supervisor/plan", response_model=SupervisorResponse)
+async def supervisor_plan(payload: SupervisorRequest):
+    """LLM Supervisor (OpenAI / Anthropic / Gemini native tool-calling) proposes a Pydantic TreasuryDirective.
+
+    Zero-key mode runs the same 5 read-only tools in a fixed deterministic order. Injection is rejected pre-LLM.
+    """
+    res = await run_supervisor(payload.text)
+    if not res["accepted"]:
+        if res.get("prompt_injection_blocked"):
+            bg = await run_cycle(trigger="SUPERVISOR_INJECTION", external_text=payload.text)
+            return {
+                "accepted": False, "message": res["message"], "directive": None,
+                "guardrail_notes": res["guardrail_notes"], "planner_mode": res["planner_mode"],
+                "prompt_injection_blocked": True, "tool_calls": res.get("tool_calls", []),
+                "execution": {"status": bg.get("status"), "plan_id": bg.get("plan_id")},
+                "llm": res.get("llm", {}),
+            }
+        return {
+            "accepted": False, "message": res["message"], "directive": None,
+            "guardrail_notes": res["guardrail_notes"], "planner_mode": res["planner_mode"],
+            "prompt_injection_blocked": False, "tool_calls": res.get("tool_calls", []),
+            "execution": None, "llm": res.get("llm", {}),
+        }
+
+    directive = res["directive"]
+    d_dict = directive.model_dump()
+    execution_info = None
+    if payload.auto_execute:
+        d_constraints = {
+            "prefer_non_bank": d_dict["prefer_non_bank"], "max_total_budget_usd": d_dict["max_total_budget_usd"],
+            "source_preference": d_dict["source_preference"], "raw_text": payload.text,
+            "planner_mode": res["planner_mode"], "guardrail_notes": res["guardrail_notes"], "rationale": d_dict["rationale"],
+            "supervisor": {"planner_mode": res["planner_mode"], "tool_calls": res["tool_calls"], "llm": res.get("llm", {})},
+        }
+        cycle_payload = {
+            "trigger": "LLM_SUPERVISOR_DIRECTIVE", "target_account_id": d_dict["target_account_id"],
+            "amount_usd": d_dict["amount_usd"], "directive_constraints": d_constraints,
+            "pre_trace": res.get("trace_events", []),
+        }
+        if payload.run_sync:
+            out = await run_cycle(**cycle_payload)
+            execution_info = {"status": out.get("status"), "plan_id": out.get("plan_id"), "trigger": "LLM_SUPERVISOR_DIRECTIVE"}
+        else:
+            await _start_bg_cycle(cycle_payload)
+            execution_info = {"status": "STARTED", "trigger": "LLM_SUPERVISOR_DIRECTIVE", "target_account_id": d_dict["target_account_id"]}
+
+    return {
+        "accepted": True, "message": res["message"], "directive": directive,
+        "guardrail_notes": res["guardrail_notes"], "planner_mode": res["planner_mode"],
+        "prompt_injection_blocked": False, "tool_calls": res["tool_calls"],
+        "execution": execution_info, "llm": res.get("llm", {}),
+    }
+
+
+@app.post("/api/disputes/{incident_id}/investigate")
+async def investigate_dispute(incident_id: str, payload: InvestigationRequest | None = Body(default=None)):
+    """LLM Recon Investigator: reasons over a DisputePacket + candidate receipts.
+
+    auto_apply=True releases suspense ONLY when the deterministic matcher independently agrees with the verdict.
+    """
+    req = payload or InvestigationRequest()
+    try:
+        return await investigate_incident(incident_id, auto_apply=req.auto_apply, use_llm=req.use_llm)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))

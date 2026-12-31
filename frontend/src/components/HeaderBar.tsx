@@ -32,6 +32,7 @@ interface Props {
   onOpenApproval: (plan: Plan) => void;
   onOpenEvm: () => void;
   evmConnected: boolean;
+  evmMode?: string;
 }
 
 export function HeaderBar({
@@ -49,6 +50,7 @@ export function HeaderBar({
   onOpenApproval,
   onOpenEvm,
   evmConnected,
+  evmMode,
 }: Props) {
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur-xl">
@@ -119,7 +121,7 @@ export function HeaderBar({
             className="hidden h-10 items-center gap-2 rounded-xl border border-border bg-card px-2.5 text-xs font-medium transition-colors hover:border-sky-500/40 xl:inline-flex"
           >
             <span className={`h-2 w-2 rounded-full ${evmConnected ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-sky-400"}`} />
-            <span className="hidden 2xl:inline">{evmConnected ? "Hardhat EVM Live" : "Simulated EVM"}</span>
+            <span className="hidden 2xl:inline">{evmConnected ? (evmMode === "LIVE_SEPOLIA_EVM" ? "Sepolia EVM Live" : "Hardhat EVM Live") : "Simulated EVM"}</span>
             <span className="2xl:hidden">EVM</span>
           </button>
 

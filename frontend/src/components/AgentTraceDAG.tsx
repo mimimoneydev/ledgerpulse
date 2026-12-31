@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
+  Bot,
   CheckCircle2,
   Cpu,
   GitCompare,
@@ -28,6 +29,7 @@ interface Props {
 }
 
 const NODES = [
+  { key: "supervisor_node", label: "Supervisor", sub: "LLM Tool-Calling", icon: Bot },
   { key: "forecast_node", label: "Forecast", sub: "Burn & Cutoff", icon: TrendingUp },
   { key: "routing_node", label: "Routing", sub: "FX / Tranches", icon: Route },
   { key: "policy_guard_node", label: "Policy Guard", sub: "Zero-Trust", icon: ShieldCheck },
@@ -42,6 +44,7 @@ const AGENT_COLORS: Record<string, string> = {
   EXECUTION_NODE: "bg-emerald-500/15 text-emerald-300 border-emerald-500/25",
   RECON_AGENT: "bg-teal-500/15 text-teal-300 border-teal-500/25",
   HUMAN_CONTROLLER: "bg-yellow-500/15 text-yellow-200 border-yellow-500/30",
+  LLM_SUPERVISOR: "bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-500/30",
 };
 
 export function AgentTraceDAG({ traces, running, latestPlan, pendingPlan }: Props) {
@@ -106,6 +109,11 @@ export function AgentTraceDAG({ traces, running, latestPlan, pendingPlan }: Prop
           {latestPlan && (
             <span className="font-mono text-[10px] text-muted-foreground">{latestPlan.plan_id}</span>
           )}
+          {traces.filter((t) => t.node === "supervisor_node" && t.phase === "tool").length > 0 && (
+            <span className="inline-flex items-center rounded-full border border-fuchsia-500/35 bg-fuchsia-500/10 px-2 py-0.5 font-mono text-[9px] font-semibold text-fuchsia-200">
+              <Bot className="mr-1 h-2.5 w-2.5" /> {traces.filter((t) => t.node === "supervisor_node" && t.phase === "tool").length} TOOL CALLS
+            </span>
+          )}
           {traces.some((t) => t.phase === "loop") && (
             <span className="inline-flex items-center rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[9px] font-semibold text-sky-300">
               ↻ CYCLIC LOOP ×{traces.filter((t) => t.phase === "loop").length}
@@ -117,9 +125,9 @@ export function AgentTraceDAG({ traces, running, latestPlan, pendingPlan }: Prop
         </div>
       </div>
 
-      {/* Visual 5-node DAG */}
+      {/* Visual multi-agent DAG (Supervisor → 5-node LangGraph) */}
       <div className="bg-subtle-grid px-5 pb-4 pt-5">
-        <div className="grid grid-cols-5 items-stretch gap-1.5 sm:gap-3">
+        <div className="grid grid-cols-3 items-stretch gap-1.5 sm:grid-cols-6 sm:gap-2.5">
           {nodeStates.map((n, i) => {
             const Icon = n.icon;
             const isActive = n.state === "active";
@@ -251,6 +259,8 @@ export function AgentTraceDAG({ traces, running, latestPlan, pendingPlan }: Prop
                     className={`rounded-lg border p-2.5 ${
                       t.phase === "loop"
                         ? "border-sky-500/40 bg-sky-500/[0.08]"
+                        : t.agent === "LLM_SUPERVISOR"
+                        ? "border-fuchsia-500/30 bg-fuchsia-500/[0.06]"
                         : isGuard
                         ? isBlockedEv
                           ? "border-rose-500/35 bg-rose-500/[0.09]"

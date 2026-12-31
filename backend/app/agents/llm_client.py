@@ -22,6 +22,15 @@ class NarrativeOutput(BaseModel):
     highlights: list[str] = Field(default_factory=list, max_length=5)
 
 
+def _base_url(provider: str) -> str:
+    """Provider base URL: explicit env var > .env setting > public default (supports OpenAI-compatible gateways)."""
+    if provider == "openai":
+        return (os.getenv("OPENAI_BASE_URL") or settings.OPENAI_BASE_URL or "https://api.openai.com/v1").rstrip("/")
+    if provider == "anthropic":
+        return (os.getenv("ANTHROPIC_BASE_URL") or settings.ANTHROPIC_BASE_URL or "https://api.anthropic.com").rstrip("/")
+    return (os.getenv("GEMINI_BASE_URL") or settings.GEMINI_BASE_URL or "https://generativelanguage.googleapis.com").rstrip("/")
+
+
 def detect_llm_mode() -> dict[str, Any]:
     provider = os.getenv("LLM_PROVIDER", settings.LLM_PROVIDER).strip().lower()
     openai_key = os.getenv("OPENAI_API_KEY", settings.OPENAI_API_KEY or "")
@@ -79,7 +88,7 @@ async def enrich_narrative(
             api_key = os.getenv("OPENAI_API_KEY", settings.OPENAI_API_KEY or "")
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
                 r = await client.post(
-                    "https://api.openai.com/v1/chat/completions",
+                    f"{_base_url('openai')}/chat/completions",
                     headers={"Authorization": f"Bearer {api_key}"},
                     json={
                         "model": mode["model"],
@@ -97,7 +106,7 @@ async def enrich_narrative(
             api_key = os.getenv("ANTHROPIC_API_KEY", settings.ANTHROPIC_API_KEY or "")
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
                 r = await client.post(
-                    "https://api.anthropic.com/v1/messages",
+                    f"{_base_url('anthropic')}/v1/messages",
                     headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
                     json={
                         "model": mode["model"],
@@ -116,7 +125,7 @@ async def enrich_narrative(
             api_key = os.getenv("GEMINI_API_KEY", settings.GEMINI_API_KEY or "")
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
                 r = await client.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{mode['model']}:generateContent?key={api_key}",
+                    f"{_base_url('gemini')}/v1beta/models/{mode['model']}:generateContent?key={api_key}",
                     json={
                         "systemInstruction": {"parts": [{"text": system_prompt}]},
                         "contents": [{"parts": [{"text": user_payload}]}],
@@ -155,7 +164,7 @@ async def classify_suspicious_text_llm(text: str, timeout_seconds: float = 6.0) 
         if mode["provider"] == "openai":
             api_key = os.getenv("OPENAI_API_KEY", settings.OPENAI_API_KEY or "")
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-                r = await client.post("https://api.openai.com/v1/chat/completions", headers={"Authorization": f"Bearer {api_key}"}, json={
+                r = await client.post(f"{_base_url('openai')}/chat/completions", headers={"Authorization": f"Bearer {api_key}"}, json={
                     "model": mode["model"], "response_format": {"type": "json_object"},
                     "messages": [{"role": "system", "content": system}, {"role": "user", "content": payload}], "temperature": 0,
                 })
@@ -164,7 +173,7 @@ async def classify_suspicious_text_llm(text: str, timeout_seconds: float = 6.0) 
         elif mode["provider"] == "anthropic":
             api_key = os.getenv("ANTHROPIC_API_KEY", settings.ANTHROPIC_API_KEY or "")
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-                r = await client.post("https://api.anthropic.com/v1/messages", headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"}, json={
+                r = await client.post(f"{_base_url('anthropic')}/v1/messages", headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"}, json={
                     "model": mode["model"], "max_tokens": 120, "system": system,
                     "messages": [{"role": "user", "content": payload}],
                 })
@@ -175,7 +184,7 @@ async def classify_suspicious_text_llm(text: str, timeout_seconds: float = 6.0) 
             api_key = os.getenv("GEMINI_API_KEY", settings.GEMINI_API_KEY or "")
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
                 r = await client.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{mode['model']}:generateContent?key={api_key}",
+                    f"{_base_url('gemini')}/v1beta/models/{mode['model']}:generateContent?key={api_key}",
                     json={"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"parts": [{"text": payload}]}], "generationConfig": {"response_mime_type": "application/json"}},
                 )
                 r.raise_for_status()
@@ -204,7 +213,7 @@ async def llm_propose_treasury_directive(text: str, accounts_context: list[dict[
         if mode["provider"] == "openai":
             api_key = os.getenv("OPENAI_API_KEY", settings.OPENAI_API_KEY or "")
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-                r = await client.post("https://api.openai.com/v1/chat/completions", headers={"Authorization": f"Bearer {api_key}"}, json={
+                r = await client.post(f"{_base_url('openai')}/chat/completions", headers={"Authorization": f"Bearer {api_key}"}, json={
                     "model": mode["model"], "response_format": {"type": "json_object"},
                     "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0,
                 })
@@ -213,7 +222,7 @@ async def llm_propose_treasury_directive(text: str, accounts_context: list[dict[
         if mode["provider"] == "anthropic":
             api_key = os.getenv("ANTHROPIC_API_KEY", settings.ANTHROPIC_API_KEY or "")
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-                r = await client.post("https://api.anthropic.com/v1/messages", headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"}, json={
+                r = await client.post(f"{_base_url('anthropic')}/v1/messages", headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"}, json={
                     "model": mode["model"], "max_tokens": 350, "system": system, "messages": [{"role": "user", "content": user}],
                 })
                 r.raise_for_status()
@@ -223,7 +232,7 @@ async def llm_propose_treasury_directive(text: str, accounts_context: list[dict[
             api_key = os.getenv("GEMINI_API_KEY", settings.GEMINI_API_KEY or "")
             async with httpx.AsyncClient(timeout=timeout_seconds) as client:
                 r = await client.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{mode['model']}:generateContent?key={api_key}",
+                    f"{_base_url('gemini')}/v1beta/models/{mode['model']}:generateContent?key={api_key}",
                     json={"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"parts": [{"text": user}]}], "generationConfig": {"response_mime_type": "application/json"}},
                 )
                 r.raise_for_status()

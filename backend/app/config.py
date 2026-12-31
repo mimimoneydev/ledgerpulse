@@ -86,6 +86,10 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str | None = os.getenv("OPENAI_API_KEY")
     ANTHROPIC_API_KEY: str | None = os.getenv("ANTHROPIC_API_KEY")
     GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY")
+    # Optional OpenAI-compatible gateway overrides (e.g. OpenRouter, DashScope compatible-mode, local vLLM)
+    OPENAI_BASE_URL: str | None = None
+    ANTHROPIC_BASE_URL: str | None = None
+    GEMINI_BASE_URL: str | None = None
     MAX_CYCLIC_REENTRIES: int = 1
 
 
