@@ -45,5 +45,53 @@
       }
     }
   ],
-  "conclusion": "Paystack test key is valid (balance + recipient creation succeed) but the account is not enabled for Transfers/payouts; provider rejects every POST /transfer with 'You cannot initiate third party payouts at this time'. Account is Kenya (KES) scoped. Needs Transfers activation on the Paystack dashboard (or a Paystack account with payouts enabled)."
+  "conclusion": "Paystack test key is valid (balance + recipient creation succeed) but POST /transfer is refused with 'You cannot initiate third party payouts at this time' even after Transfers was enabled in the dashboard. Paystack's error docs map this exact message to a Starter (unregistered) business: the Transfers product is only available to Registered Paystack businesses, so the account must be upgraded/registered (or the key must come from a registered account). Account is Kenya (KES) scoped.",
+  "retry_after_user_enabled_transfers": {
+    "checked_at": "2026-12-31T08:04:18.940410+00:00",
+    "balance": {
+      "status": true,
+      "message": "Balances retrieved",
+      "data": [
+        {
+          "currency": "KES",
+          "balance": 0
+        }
+      ]
+    },
+    "transfer_attempts": [
+      {
+        "case": "KES 100 via M-Pesa test recipient",
+        "http_status": 400,
+        "response": {
+          "status": false,
+          "message": "You cannot initiate third party payouts at this time",
+          "meta": {
+            "nextStep": "Try again later"
+          },
+          "type": "api_error",
+          "code": "unknown"
+        }
+      },
+      {
+        "case": "NGN 100 via Zenith test recipient",
+        "http_status": 400,
+        "response": {
+          "status": false,
+          "message": "You cannot initiate third party payouts at this time",
+          "meta": {
+            "nextStep": "Try again later"
+          },
+          "type": "api_error",
+          "code": "unknown"
+        }
+      }
+    ],
+    "result": "STILL BLOCKED \u2014 identical 400 'You cannot initiate third party payouts at this time' for both KES (M-Pesa) and NGN (Zenith) recipients"
+  },
+  "paystack_docs_mapping": {
+    "error": "You cannot initiate third party payouts as a starter business",
+    "meaning": "The Transfers product is only available to Registered Paystack businesses",
+    "solution": "Upgrade the business to a Registered Business (dashboard: complete business activation / KYB)",
+    "source": "https://docs-v2.production.paystack.co/docs/api/errors/transfer"
+  }
 }
