@@ -1,0 +1,73 @@
+{
+  "generated_at": "2026-12-31T07:19:35.380226+00:00",
+  "chain_id": 11155111,
+  "vault_address": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+  "mock_usdc_address": "0x32BC3202d410d4aE76C1f973517B13986Ac967cF",
+  "vault_usdc_balance": 114999.0,
+  "block_number_at_check": 12447672,
+  "settlements": [
+    {
+      "plan_id": "PLAN-436B2121",
+      "trigger": "LLM_SUPERVISOR_DIRECTIVE",
+      "target": "MTN_UG",
+      "amount_usd": 3000.0,
+      "tx_hash": "0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36",
+      "status": 1,
+      "block_number": 12447572,
+      "gas_used": 338679,
+      "from": "0xb41D6ED5D52dbF1922f079D5d504f03a615c4D65",
+      "to": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+      "logs": 2,
+      "erc20_transfers": [
+        {
+          "from": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+          "to": "0xd0C132fddB09f4a34867999C10C162733C33e8ba",
+          "value_usdc": 3000.0
+        }
+      ],
+      "explorer_url": "https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36"
+    },
+    {
+      "plan_id": "PLAN-5034F886",
+      "trigger": "NATURAL_LANGUAGE_DIRECTIVE",
+      "target": "AIRTEL_UG",
+      "amount_usd": 1200.0,
+      "tx_hash": "0x764a2bfb36be34d4d2406fba43481a53ec8cc4fff79bfad762d98f50f0b4e7b0",
+      "status": 1,
+      "block_number": 12447581,
+      "gas_used": 338679,
+      "from": "0xb41D6ED5D52dbF1922f079D5d504f03a615c4D65",
+      "to": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+      "logs": 2,
+      "erc20_transfers": [
+        {
+          "from": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+          "to": "0xd0C132fddB09f4a34867999C10C162733C33e8ba",
+          "value_usdc": 1200.0
+        }
+      ],
+      "explorer_url": "https://sepolia.etherscan.io/tx/0x764a2bfb36be34d4d2406fba43481a53ec8cc4fff79bfad762d98f50f0b4e7b0"
+    },
+    {
+      "plan_id": "PLAN-E533EBDF",
+      "trigger": "LLM_SUPERVISOR_DIRECTIVE (UI Tool-Calling Supervisor button)",
+      "target": "MTN_UG",
+      "amount_usd": 800.0,
+      "tx_hash": "0x8b67e0b370e5fa06e05e2a1ca531953829f64a405abccd980dbf71df6398ae2b",
+      "status": 1,
+      "block_number": 12447583,
+      "gas_used": 338679,
+      "from": "0xb41D6ED5D52dbF1922f079D5d504f03a615c4D65",
+      "to": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+      "logs": 2,
+      "erc20_transfers": [
+        {
+          "from": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+          "to": "0xd0C132fddB09f4a34867999C10C162733C33e8ba",
+          "value_usdc": 800.0
+        }
+      ],
+      "explorer_url": "https://sepolia.etherscan.io/tx/0x8b67e0b370e5fa06e05e2a1ca531953829f64a405abccd980dbf71df6398ae2b"
+    }
+  ]
+}

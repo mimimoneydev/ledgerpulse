@@ -1,0 +1,258 @@
+{
+  "generated_at": "2026-12-31T07:19:37.758064+00:00",
+  "plans": [
+    {
+      "plan_id": "PLAN-E533EBDF",
+      "trigger": "LLM_SUPERVISOR_DIRECTIVE",
+      "status": "COMPLETED",
+      "total_usd": 800.0,
+      "settled_usd": 800.0,
+      "failed_usd": 0.0,
+      "all_planned_funds_accounted": true,
+      "onchain_tx_hashes": [
+        "0x8b67e0b370e5fa06e05e2a1ca531953829f64a405abccd980dbf71df6398ae2b"
+      ],
+      "onchain_transfers": [
+        {
+          "step_id": "RT-290CED-1",
+          "tx_hash": "0x8b67e0b370e5fa06e05e2a1ca531953829f64a405abccd980dbf71df6398ae2b",
+          "amount_usd": 800.0,
+          "on_chain": true,
+          "destination": "0xd0C132fddB09f4a34867999C10C162733C33e8ba",
+          "corridor": "UG"
+        }
+      ],
+      "supervisor_trace_events": [
+        {
+          "phase": "start",
+          "title": "LLM Supervisor \u00b7 Native Tool-Calling"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 get_balances"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 get_fx_rates"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 get_burn_forecast"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 list_rails_health"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 get_open_timeouts"
+        },
+        {
+          "phase": "complete",
+          "title": "Supervisor Proposed TreasuryDirective \u00b7 Clamped & Validated"
+        }
+      ],
+      "directive": {
+        "prefer_non_bank": true,
+        "max_total_budget_usd": 1000.0,
+        "source_preference": [
+          "USDC_VAULT"
+        ],
+        "raw_text": "Move $800 to MTN Uganda from the USDC vault, avoiding banks, budget cap $1,000",
+        "planner_mode": "llm_tool_calling:openai:openai/gpt-4o-mini",
+        "guardrail_notes": [],
+        "rationale": "MTN_MOMO rail is healthy and available for transfer. The amount is within budget and avoids banks.",
+        "supervisor": {
+          "planner_mode": "llm_tool_calling:openai:openai/gpt-4o-mini",
+          "tool_calls": [
+            {
+              "tool": "get_balances",
+              "args": {},
+              "ok": true,
+              "latency_ms": 5.64,
+              "summary": "6 accounts \u00b7 total $390,318 \u00b7 USDC vault 115,799"
+            },
+            {
+              "tool": "get_fx_rates",
+              "args": {},
+              "ok": true,
+              "latency_ms": 0.01,
+              "summary": "1 USD = 4195.4925 UGX \u00b7 129.9225 KES \u00b7 1387.9896 NGN (LIVE_OPEN_ER_API)"
+            },
+            {
+              "tool": "get_burn_forecast",
+              "args": {},
+              "ok": true,
+              "latency_ms": 5.16,
+              "summary": "HOLT-2EXP-v1 \u00b7 MTN 24h $29,900 \u00b7 corridor next 12h $32,454"
+            },
+            {
+              "tool": "list_rails_health",
+              "args": {},
+              "ok": true,
+              "latency_ms": 2087.59,
+              "summary": "6 rails \u00b7 0 tripped (circuit CLOSED = healthy) \u00b7 cutoff_active=False \u00b7 weekend_freeze=False \u00b7 EVM=LIVE_SEPOLIA_EVM"
+            },
+            {
+              "tool": "get_open_timeouts",
+              "args": {},
+              "ok": true,
+              "latency_ms": 5.52,
+              "summary": "0 open timeouts ($0) \u00b7 {}"
+            }
+          ],
+          "llm": {
+            "provider": "openai",
+            "model": "openai/gpt-4o-mini",
+            "llm_active": true
+          }
+        }
+      },
+      "created_at": "2026-12-31 06:59:22.728126"
+    },
+    {
+      "plan_id": "PLAN-5034F886",
+      "trigger": "NATURAL_LANGUAGE_DIRECTIVE",
+      "status": "COMPLETED",
+      "total_usd": 1200.0,
+      "settled_usd": 1200.0,
+      "failed_usd": 0.0,
+      "all_planned_funds_accounted": true,
+      "onchain_tx_hashes": [
+        "0x764a2bfb36be34d4d2406fba43481a53ec8cc4fff79bfad762d98f50f0b4e7b0"
+      ],
+      "onchain_transfers": [
+        {
+          "step_id": "RT-46AD2C-1",
+          "tx_hash": "0x764a2bfb36be34d4d2406fba43481a53ec8cc4fff79bfad762d98f50f0b4e7b0",
+          "amount_usd": 1200.0,
+          "on_chain": true,
+          "destination": "0xd0C132fddB09f4a34867999C10C162733C33e8ba",
+          "corridor": "UG"
+        }
+      ],
+      "supervisor_trace_events": [],
+      "directive": {
+        "prefer_non_bank": true,
+        "max_total_budget_usd": 1500.0,
+        "source_preference": [
+          "USDC_VAULT"
+        ],
+        "raw_text": "Move $1,200 to Airtel Uganda from the USDC vault, avoiding banks, budget cap $1,500",
+        "planner_mode": "llm:OPENAI (openai/gpt-4o-mini)",
+        "guardrail_notes": [],
+        "rationale": "The operator requested to move funds to Airtel Uganda while avoiding banks, and the budget cap allows for the transaction."
+      },
+      "created_at": "2026-12-31 06:58:44.959781"
+    },
+    {
+      "plan_id": "PLAN-436B2121",
+      "trigger": "LLM_SUPERVISOR_DIRECTIVE",
+      "status": "COMPLETED",
+      "total_usd": 3000.0,
+      "settled_usd": 3000.0,
+      "failed_usd": 0.0,
+      "all_planned_funds_accounted": true,
+      "onchain_tx_hashes": [
+        "0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36"
+      ],
+      "onchain_transfers": [
+        {
+          "step_id": "RT-B84D0C-1",
+          "tx_hash": "0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36",
+          "amount_usd": 3000.0,
+          "on_chain": true,
+          "destination": "0xd0C132fddB09f4a34867999C10C162733C33e8ba",
+          "corridor": "UG"
+        }
+      ],
+      "supervisor_trace_events": [
+        {
+          "phase": "start",
+          "title": "LLM Supervisor \u00b7 Native Tool-Calling"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 get_balances"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 get_fx_rates"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 get_burn_forecast"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 list_rails_health"
+        },
+        {
+          "phase": "tool",
+          "title": "Tool Call \u00b7 get_open_timeouts"
+        },
+        {
+          "phase": "complete",
+          "title": "Supervisor Proposed TreasuryDirective \u00b7 Clamped & Validated"
+        }
+      ],
+      "directive": {
+        "prefer_non_bank": true,
+        "max_total_budget_usd": 4000.0,
+        "source_preference": [
+          "USDC_VAULT"
+        ],
+        "raw_text": "Move $3,000 to MTN Uganda from the USDC vault, avoiding banks, budget cap $4,000",
+        "planner_mode": "llm_tool_calling:openai:openai/gpt-4o-mini",
+        "guardrail_notes": [],
+        "rationale": "Moving $3,000 to MTN Uganda is feasible with a budget cap of $4,000. The MTN_MOMO rail is healthy and available, and the USDC vault has sufficient funds.",
+        "supervisor": {
+          "planner_mode": "llm_tool_calling:openai:openai/gpt-4o-mini",
+          "tool_calls": [
+            {
+              "tool": "get_balances",
+              "args": {},
+              "ok": true,
+              "latency_ms": 6.45,
+              "summary": "6 accounts \u00b7 total $390,318 \u00b7 USDC vault 119,999"
+            },
+            {
+              "tool": "get_fx_rates",
+              "args": {},
+              "ok": true,
+              "latency_ms": 770.89,
+              "summary": "1 USD = 4195.4925 UGX \u00b7 129.9225 KES \u00b7 1387.9896 NGN (LIVE_OPEN_ER_API)"
+            },
+            {
+              "tool": "get_burn_forecast",
+              "args": {},
+              "ok": true,
+              "latency_ms": 17.55,
+              "summary": "HOLT-2EXP-v1 \u00b7 MTN 24h $29,900 \u00b7 corridor next 12h $15,284"
+            },
+            {
+              "tool": "list_rails_health",
+              "args": {},
+              "ok": true,
+              "latency_ms": 2811.9,
+              "summary": "6 rails \u00b7 0 tripped (circuit CLOSED = healthy) \u00b7 cutoff_active=False \u00b7 weekend_freeze=False \u00b7 EVM=LIVE_SEPOLIA_EVM"
+            },
+            {
+              "tool": "get_open_timeouts",
+              "args": {},
+              "ok": true,
+              "latency_ms": 10.29,
+              "summary": "0 open timeouts ($0) \u00b7 {}"
+            }
+          ],
+          "llm": {
+            "provider": "openai",
+            "model": "openai/gpt-4o-mini",
+            "llm_active": true
+          }
+        }
+      },
+      "created_at": "2026-12-31 06:56:35.037774"
+    }
+  ]
+}

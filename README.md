@@ -52,6 +52,7 @@ Built for the **Zyrelyx Global AI Hackathon** ($7,000 Grand Laureate target). Le
 | **Screenshots** | [`ECDSA sign-off`](docs/screenshot-ecdsa-signoff.png) · [`rogue block`](docs/screenshot-rogue-block.png) · [`forecast + directive`](docs/screenshot-forecast-directive.png) · [`Supervisor tool-calling`](docs/screenshot-supervisor-toolcalling.png) · [`Supervisor DAG`](docs/screenshot-supervisor-dag.png) |
 | **Agent Evaluation Report (live LLM + offline suite)** | [`docs/EVALUATION.md`](docs/EVALUATION.md) · [`docs/eval_report.json`](docs/eval_report.json) |
 | **Live proofs (Sepolia vault + settlement tx)** | [`docs/live_proofs.json`](docs/live_proofs.json) |
+| **Runtime evidence bundle (live API responses, on-chain receipts, logs)** | [`docs/evidence/README.md`](docs/evidence/README.md) |
 | **Sepolia vault (live)** | [`LedgerPulseTreasuryVault`](https://sepolia.etherscan.io/address/0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA) · [`MockUSDC`](https://sepolia.etherscan.io/address/0x32BC3202d410d4aE76C1f973517B13986Ac967cF) |
 | **On-chain settlement tx (LLM Supervisor directive → vault)** | [`0x835ba737…f64f36`](https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36) |
 
