@@ -7,6 +7,7 @@ Never writes to .env unless --write is passed explicitly.
 """
 import argparse
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -27,7 +28,13 @@ def main():
     if r.status_code != 201:
         print(f"Failed creating API user: HTTP {r.status_code} {r.text}")
         sys.exit(1)
-    kr = requests.get(f"{BASE}/v1_0/apiuser/{ref_id}/apikey", headers={"Ocp-Apim-Subscription-Key": args.subscription_key}, timeout=20)
+    # MTN MoMo: the API key is CREATED with POST (a GET returns 404 Resource Not Found).
+    kr = None
+    for attempt in range(5):
+        kr = requests.post(f"{BASE}/v1_0/apiuser/{ref_id}/apikey", headers={"Ocp-Apim-Subscription-Key": args.subscription_key}, timeout=20)
+        if kr.status_code in (200, 201):
+            break
+        time.sleep(2)
     kr.raise_for_status()
     api_key = kr.json()["apiKey"]
     lines = (

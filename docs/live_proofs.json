@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T07:07:06.388093+00:00",
+  "generated_at": "2026-12-31T07:57:54.599402+00:00",
   "results": [
     {
       "proof": "sepolia",
@@ -22,13 +22,48 @@
     },
     {
       "proof": "mtn_sandbox",
-      "ok": false,
-      "error": "MTN_MOMO_SUBSCRIPTION_KEY / MTN_MOMO_API_USER / MTN_MOMO_API_KEY not set"
+      "ok": true,
+      "status": "SETTLED",
+      "reference": "LP-LIVE-1798703872",
+      "amount": 500.0,
+      "currency": "EUR",
+      "external_ref": "LP-LIVE-1798703872",
+      "simulated": false,
+      "latency_ms": 1687.16,
+      "message": "Live MTN MoMo sandbox transfer SUCCESSFUL \u2014 financialTransactionId 817042917 (X-Ref 9a30dec7\u2026).",
+      "raw": {
+        "financialTransactionId": "817042917",
+        "x_reference_id": "9a30dec7-7666-4a3c-969a-5eb2b6e0b3b1",
+        "provider_status": "SUCCESSFUL",
+        "simulated": false
+      },
+      "timestamp": "2026-12-31T07:57:54.031528+00:00"
     },
     {
       "proof": "paystack",
       "ok": false,
-      "error": "PAYSTACK_SECRET_KEY not set"
+      "status": "FAILED",
+      "reference": "LP-PS-1798703874",
+      "amount": 100.0,
+      "currency": "KES",
+      "simulated": false,
+      "latency_ms": 527.1,
+      "message": "Both Flutterwave () and Paystack failover ({'status': False, 'message': 'You cannot initiate third party payouts at this time', 'meta': {'nextS) failed \u2014 no funds assumed moved.",
+      "raw": {
+        "provider": "PAYSTACK",
+        "failover_used": true,
+        "response": {
+          "status": false,
+          "message": "You cannot initiate third party payouts at this time",
+          "meta": {
+            "nextStep": "Try again later"
+          },
+          "type": "api_error",
+          "code": "unknown"
+        },
+        "simulated": false
+      },
+      "timestamp": "2026-12-31T07:57:54.598890+00:00"
     }
   ]
 }

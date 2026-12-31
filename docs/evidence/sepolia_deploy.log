@@ -1,0 +1,38 @@
+Deploying LedgerPulse contracts with deployer: 0x3a18f9f0E07269D2a9161A0E83745b4e8BbAdEE8
+Enrolled controller: A. Nakaweesi (TREASURY_CONTROLLER) -> 0x90F79bf6EB2c4f870365E785982E1f101E93b906
+Enrolled controller: D. Kiprop (CFO) -> 0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65
+Enrolled controller: Intern M. (RBAC Test) (VIEWER) -> 0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc
+Deployment complete: {
+  "network": "sepolia",
+  "chainId": 11155111,
+  "deployer": "0x3a18f9f0E07269D2a9161A0E83745b4e8BbAdEE8",
+  "agentOperator": "0xb41D6ED5D52dbF1922f079D5d504f03a615c4D65",
+  "MockUSDC": "0x32BC3202d410d4aE76C1f973517B13986Ac967cF",
+  "LedgerPulseTreasuryVault": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+  "corridorDestinations": {
+    "UG": "0xd0C132fddB09f4a34867999C10C162733C33e8ba",
+    "KE": "0xcF7FE4Acb567D3919Fdc0796c0582E7dc5fdf21A",
+    "NG": "0x259D2FBfaE5AeF843a360cB9315B46623b149DaF",
+    "XBOUND": "0x7Ee39f8062E5F20dC4ab085a731EC4c8Ac286E4C"
+  },
+  "controllers": [
+    {
+      "name": "A. Nakaweesi",
+      "role": "TREASURY_CONTROLLER",
+      "address": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+    },
+    {
+      "name": "D. Kiprop",
+      "role": "CFO",
+      "address": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"
+    },
+    {
+      "name": "Intern M. (RBAC Test)",
+      "role": "VIEWER",
+      "address": "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"
+    }
+  ],
+  "explorerBaseUrl": "https://sepolia.etherscan.io",
+  "deployedAt": "2026-12-31T06:49:26.571Z"
+}
+EXIT=0

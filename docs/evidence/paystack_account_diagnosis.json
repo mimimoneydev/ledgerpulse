@@ -1,0 +1,49 @@
+{
+  "checked_at": "2026-12-31T07:58:28.750773+00:00",
+  "key_type": "sk_test_...",
+  "balance_endpoint": {
+    "status": true,
+    "message": "Balances retrieved",
+    "data": [
+      {
+        "currency": "KES",
+        "balance": 0
+      }
+    ]
+  },
+  "account_currency_scope": [
+    "KES"
+  ],
+  "recipient_creation_ngn_nuban": {
+    "status": "201 created",
+    "note": "recipient creation works with test key"
+  },
+  "recipient_creation_kes_mpesa": {
+    "status": "201 created",
+    "recipient_code": "RCP_fhl55pwjqgtwvea",
+    "type": "mobile_money",
+    "bank_code": "MPESA",
+    "account_number": "0708993090"
+  },
+  "transfer_attempts": [
+    {
+      "currency": "NGN",
+      "amount": 100,
+      "result": {
+        "status": false,
+        "message": "You cannot initiate third party payouts at this time",
+        "type": "api_error"
+      }
+    },
+    {
+      "currency": "KES",
+      "amount": 100,
+      "result": {
+        "status": false,
+        "message": "You cannot initiate third party payouts at this time",
+        "type": "api_error"
+      }
+    }
+  ],
+  "conclusion": "Paystack test key is valid (balance + recipient creation succeed) but the account is not enabled for Transfers/payouts; provider rejects every POST /transfer with 'You cannot initiate third party payouts at this time'. Account is Kenya (KES) scoped. Needs Transfers activation on the Paystack dashboard (or a Paystack account with payouts enabled)."
+}

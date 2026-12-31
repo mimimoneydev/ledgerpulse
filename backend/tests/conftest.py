@@ -31,6 +31,19 @@ async def setup_db():
     settings.ANTHROPIC_BASE_URL = None
     settings.GEMINI_BASE_URL = None
     settings.FX_LIVE_ENABLED = False
+    # Never inherit live sandbox/payment credentials from backend/.env (tests mock the provider HTTP layer)
+    settings.USE_LIVE_SANDBOX = False
+    settings.PAYSTACK_SECRET_KEY = None
+    settings.PAYSTACK_RECIPIENT_CODE = None
+    settings.PAYSTACK_CURRENCY = "NGN"
+    settings.PAYSTACK_RECIPIENT_TYPE = "nuban"
+    settings.FLUTTERWAVE_SECRET_KEY = None
+    settings.MTN_MOMO_SUBSCRIPTION_KEY = None
+    settings.MTN_MOMO_API_USER = None
+    settings.MTN_MOMO_API_KEY = None
+    settings.MPESA_CONSUMER_KEY = None
+    settings.MPESA_CONSUMER_SECRET = None
+    settings.MPESA_SHORTCODE = None
     await reset_database()
     yield
     await close_checkpointer()

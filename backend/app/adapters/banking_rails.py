@@ -157,9 +157,9 @@ class FlutterwaveNgnAdapter(PaymentRailAdapter):
             recipient_code = settings.PAYSTACK_RECIPIENT_CODE
             if not recipient_code:
                 rec = await client.post(f"{base}/transferrecipient", headers=headers, json={
-                    "type": "nuban", "name": "LedgerPulse Treasury Float",
+                    "type": settings.PAYSTACK_RECIPIENT_TYPE, "name": "LedgerPulse Treasury Float",
                     "account_number": settings.FLUTTERWAVE_ACCOUNT_NUMBER,
-                    "bank_code": settings.PAYSTACK_BANK_CODE, "currency": "NGN",
+                    "bank_code": settings.PAYSTACK_BANK_CODE, "currency": settings.PAYSTACK_CURRENCY,
                 })
                 rec_body = rec.json() if rec.content else {}
                 if rec.status_code not in (200, 201) or not rec_body.get("status"):
@@ -170,9 +170,10 @@ class FlutterwaveNgnAdapter(PaymentRailAdapter):
                     )
                 recipient_code = rec_body["data"]["recipient_code"]
 
-            # Paystack amounts are in KOBO (100 kobo = 1 NGN)
+            # Paystack amounts are in the currency subunit (100 kobo = 1 NGN, 100 cents = 1 KES)
             tr = await client.post(f"{base}/transfer", headers=headers, json={
                 "source": "balance", "amount": int(round(amount * 100)),
+                "currency": settings.PAYSTACK_CURRENCY,
                 "reason": reference[:100], "reference": f"PS-{reference}-{uuid.uuid4().hex[:6]}",
                 "recipient": recipient_code,
             })

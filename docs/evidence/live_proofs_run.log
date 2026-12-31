@@ -1,0 +1,74 @@
+
+=== LIVE PROOFS ===
+{
+  "proof": "sepolia",
+  "ok": true,
+  "rpc_host": "ethereum-sepolia-rpc.publicnode.com",
+  "connected": true,
+  "chain_id": 11155111,
+  "vault_address": "0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+  "vault_has_code": true,
+  "explorer_url": "https://sepolia.etherscan.io/address/0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA",
+  "vault_usdc_balance": 114999.0,
+  "settlement_tx": {
+    "tx_hash": "0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36",
+    "status": 1,
+    "block_number": 12447572,
+    "gas_used": 338679,
+    "logs": 2,
+    "explorer_url": "https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36"
+  }
+}
+{
+  "proof": "mtn_sandbox",
+  "ok": true,
+  "status": "SETTLED",
+  "reference": "LP-LIVE-1798703872",
+  "amount": 500.0,
+  "currency": "EUR",
+  "external_ref": "LP-LIVE-1798703872",
+  "simulated": false,
+  "latency_ms": 1687.16,
+  "message": "Live MTN MoMo sandbox transfer SUCCESSFUL \u2014 financialTransactionId 817042917 (X-Ref 9a30dec7\u2026).",
+  "raw": {
+    "financialTransactionId": "817042917",
+    "x_reference_id": "9a30dec7-7666-4a3c-969a-5eb2b6e0b3b1",
+    "provider_status": "SUCCESSFUL",
+    "simulated": false
+  },
+  "timestamp": "2026-12-31T07:57:54.031528+00:00"
+}
+{
+  "proof": "paystack",
+  "ok": false,
+  "status": "FAILED",
+  "reference": "LP-PS-1798703874",
+  "amount": 100.0,
+  "currency": "KES",
+  "simulated": false,
+  "latency_ms": 527.1,
+  "message": "Both Flutterwave () and Paystack failover ({'status': False, 'message': 'You cannot initiate third party payouts at this time', 'meta': {'nextS) failed \u2014 no funds assumed moved.",
+  "raw": {
+    "provider": "PAYSTACK",
+    "failover_used": true,
+    "response": {
+      "status": false,
+      "message": "You cannot initiate third party payouts at this time",
+      "meta": {
+        "nextStep": "Try again later"
+      },
+      "type": "api_error",
+      "code": "unknown"
+    },
+    "simulated": false
+  },
+  "timestamp": "2026-12-31T07:57:54.598890+00:00"
+}
+
+| Proof | Status | Evidence |
+|---|---|---|
+| sepolia | PASS | chainId `11155111` · vault `0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA` · balance `114999.0` USDC · [Etherscan](https://sepolia.etherscan.io/address/0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA) · settlement tx `0x835ba7370d6a98d9…` (status 1, block 12447572) [tx](https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36) |
+| mtn_sandbox | PASS | status `SETTLED` · ref `LP-LIVE-1798703872` · Live MTN MoMo sandbox transfer SUCCESSFUL — financialTransactionId 817042917 (X-Ref 9a30de |
+| paystack | NOT RUN / FAIL | status `FAILED` · ref `LP-PS-1798703874` · Both Flutterwave () and Paystack failover ({'status': False, 'message': 'You cannot initia |
+
+Wrote /Users/mike/Desktop/Hackathons/Zyrelyx Global AI/LedgerPulse/code/docs/live_proofs.json

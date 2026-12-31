@@ -13,7 +13,7 @@ Credentials (env or backend/.env):
   # Paystack test transfer
   PAYSTACK_SECRET_KEY=sk_test_...
   PAYSTACK_RECIPIENT_CODE=... (optional; else created via /transferrecipient)
-  FLUTTERWAVE_ACCOUNT_NUMBER=0000000000  PAYSTACK_BANK_CODE=058
+  FLUTTERWAVE_ACCOUNT_NUMBER=1000000001  PAYSTACK_BANK_CODE=057  (Paystack official test recipient: Zenith test account)
 
 Usage:
   cd backend && ./.venv/bin/python -B scripts/live_proofs.py --check
@@ -126,7 +126,7 @@ async def cmd_sepolia() -> dict:
     return out
 
 
-async def cmd_mtn(amount: float) -> dict:
+async def cmd_mtn(amount: float, currency: str = "UGX") -> dict:
     from app.adapters.mobile_money import MTNMomoAdapter
     from app.config import settings
     if not _has("MTN_MOMO_SUBSCRIPTION_KEY", "MTN_MOMO_API_USER", "MTN_MOMO_API_KEY"):
@@ -135,32 +135,33 @@ async def cmd_mtn(amount: float) -> dict:
     adapter = MTNMomoAdapter(poll_timeout_s=25.0, poll_interval_s=2.0)
     ref = f"LP-LIVE-{int(time.time())}"
     res = await adapter.transfer(
-        from_account_id="USDC_VAULT", to_account_id="MTN_UG", amount=amount, currency="UGX", reference=ref,
+        from_account_id="USDC_VAULT", to_account_id="MTN_UG", amount=amount, currency=currency, reference=ref,
         metadata={"msisdn": os.getenv("MTN_SANDBOX_PAYEE_MSISDN", "256770000001")},
     )
     return {
         "proof": "mtn_sandbox", "ok": res.status == "SETTLED", "status": res.status, "reference": ref,
-        "amount": amount, "currency": "UGX", "external_ref": res.external_ref, "simulated": res.simulated,
+        "amount": amount, "currency": currency, "external_ref": res.external_ref, "simulated": res.simulated,
         "latency_ms": res.latency_ms, "message": res.message, "raw": res.raw,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
 
-async def cmd_paystack(amount: float) -> dict:
+async def cmd_paystack(amount: float, currency: str = "NGN") -> dict:
     from app.adapters.banking_rails import FlutterwaveNgnAdapter
     from app.config import settings
     if not _has("PAYSTACK_SECRET_KEY"):
         return {"proof": "paystack", "ok": False, "error": "PAYSTACK_SECRET_KEY not set"}
     settings.USE_LIVE_SANDBOX = True
+    settings.PAYSTACK_CURRENCY = currency
     # With only PAYSTACK_SECRET_KEY configured, FlutterwaveNgnAdapter skips Flutterwave and executes the real Paystack failover path.
     adapter = FlutterwaveNgnAdapter()
     ref = f"LP-PS-{int(time.time())}"
     res = await adapter.transfer(
-        from_account_id="USDC_VAULT", to_account_id="FLW_NG", amount=amount, currency="NGN", reference=ref, metadata={},
+        from_account_id="USDC_VAULT", to_account_id="FLW_NG", amount=amount, currency=currency, reference=ref, metadata={},
     )
     return {
         "proof": "paystack", "ok": res.status in ("SETTLED", "AMBIGUOUS_TIMEOUT"), "status": res.status, "reference": ref,
-        "amount": amount, "currency": "NGN", "simulated": res.simulated, "latency_ms": res.latency_ms,
+        "amount": amount, "currency": currency, "simulated": res.simulated, "latency_ms": res.latency_ms,
         "message": res.message, "raw": res.raw, "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -191,7 +192,8 @@ async def main() -> int:
     ap.add_argument("--mtn", action="store_true")
     ap.add_argument("--paystack", action="store_true")
     ap.add_argument("--all", action="store_true")
-    ap.add_argument("--amount", type=float, default=None, help="amount in native currency (UGX for MTN, NGN for Paystack)")
+    ap.add_argument("--amount", type=float, default=None, help="amount in native currency (UGX/EUR for MTN sandbox, NGN for Paystack)")
+    ap.add_argument("--currency", default=None, help="MTN sandbox currency override (default env MTN_SANDBOX_CURRENCY or UGX)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
@@ -204,9 +206,9 @@ async def main() -> int:
     if args.all or args.sepolia:
         r = await cmd_sepolia(); results.append(r)
     if args.all or args.mtn:
-        r = await cmd_mtn(args.amount or 500.0); results.append(r)
+        r = await cmd_mtn(args.amount or 500.0, (args.currency or os.getenv("MTN_SANDBOX_CURRENCY", "UGX")).upper()); results.append(r)
     if args.all or args.paystack:
-        r = await cmd_paystack(args.amount or 100.0); results.append(r)
+        r = await cmd_paystack(args.amount or 100.0, (args.currency or os.getenv("PAYSTACK_CURRENCY", "NGN")).upper()); results.append(r)
 
     print("\n=== LIVE PROOFS ===")
     for r in results:

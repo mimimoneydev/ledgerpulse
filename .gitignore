@@ -20,6 +20,8 @@ __pycache__/
 *.db-shm
 *.db-wal
 *.log
+# Runtime evidence logs captured from the live run are intentional artifacts
+!docs/evidence/*.log
 
 # Env
 .env
