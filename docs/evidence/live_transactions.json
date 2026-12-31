@@ -1,0 +1,152 @@
+{
+  "generated_at": "2026-12-31T08:22:28.850636+00:00",
+  "summary": "Real transactions executed through LedgerPulse's production adapters on 2026-12-31 and verified against provider APIs and Etherscan.",
+  "mtn_momo": {
+    "rail": "MTN MoMo Open API \u2014 Disbursements (sandbox)",
+    "latest_transaction": {
+      "financialTransactionId": "660512578",
+      "x_reference_id": "db023aaf-5add-4080-ac9e-726f7d623d9f",
+      "externalId": "LP-LIVE-1798705234",
+      "amount": 500,
+      "currency": "EUR",
+      "payee": {
+        "partyIdType": "MSISDN",
+        "partyId": "256770000001"
+      },
+      "status": "SUCCESSFUL",
+      "provider_verification": "GET /disbursement/v1_0/transfer/{x_reference_id} -> 200 status SUCCESSFUL",
+      "timestamp": "2026-12-31T08:20:35Z",
+      "latency_ms": 1711.1,
+      "simulated": false
+    },
+    "earlier_successful_disbursements": [
+      {
+        "financialTransactionId": "1340002249",
+        "amount": 100,
+        "currency": "EUR",
+        "status": "SUCCESSFUL"
+      },
+      {
+        "financialTransactionId": "817042917",
+        "amount": 500,
+        "currency": "EUR",
+        "status": "SUCCESSFUL"
+      },
+      {
+        "financialTransactionId": "363185865",
+        "amount": 500,
+        "currency": "EUR",
+        "status": "SUCCESSFUL"
+      }
+    ],
+    "evidence": "docs/evidence/mtn_sandbox_transaction.json",
+    "note": "MTN MoMo sandbox wallet is EUR-scoped; transfers settle with provider status SUCCESSFUL and a financialTransactionId."
+  },
+  "paystack": {
+    "rail": "Paystack Transfers (test mode, Kenya/KES, M-Pesa mobile_money) via Flutterwave->Paystack failover adapter",
+    "latest_transaction": {
+      "transfer_code": "TRF_8jlukiozq35wjket",
+      "status": "success",
+      "amount": 100,
+      "currency": "KES",
+      "amount_subunit": 10000,
+      "recipient": {
+        "recipient_code": "RCP_fhl55pwjqgtwvea",
+        "type": "mobile_money",
+        "bank": "M-PESA",
+        "account_number": "0708993090"
+      },
+      "reference": "PS-LP-PS-1798705235-f9033c",
+      "fee": 20.0,
+      "fee_currency": "KES",
+      "domain": "test",
+      "provider_verification": "GET /transfer/{transfer_code} -> status success",
+      "timestamp": "2026-12-31T08:20:37.000Z",
+      "latency_ms": 781.39,
+      "simulated": false
+    },
+    "successful_transfers_history": [
+      {
+        "transfer_code": "TRF_8jlukiozq35wjket",
+        "status": "success",
+        "amount_subunit": 10000,
+        "currency": "KES",
+        "reference": "PS-LP-PS-1798705235-f9033c",
+        "createdAt": "2026-12-31T08:20:37.000Z",
+        "recipient": "0708993090"
+      },
+      {
+        "transfer_code": "TRF_va1iffd8ordzgnh1",
+        "status": "success",
+        "amount_subunit": 10000,
+        "currency": "KES",
+        "reference": "PS-LP-PS-1798704882-84b9fc",
+        "createdAt": "2026-12-31T08:14:44.000Z",
+        "recipient": "0708993090"
+      },
+      {
+        "transfer_code": "TRF_e3wf90u88xvyhyqt",
+        "status": "success",
+        "amount_subunit": 10000,
+        "currency": "KES",
+        "reference": "PS-LP-PS-1798704869-756182",
+        "createdAt": "2026-12-31T08:14:32.000Z",
+        "recipient": "0708993090"
+      }
+    ],
+    "pending_otp_attempt": [
+      {
+        "transfer_code": "TRF_fmjhz88pvvu8bb6b",
+        "status": "otp",
+        "amount_subunit": 10000,
+        "currency": "KES",
+        "reference": "PS-LP-PS-1798704590-150ee3",
+        "createdAt": "2026-12-31T08:09:51.000Z",
+        "recipient": "0708993090"
+      }
+    ],
+    "evidence": "docs/evidence/paystack_transfer_success.json",
+    "note": "Test-mode transfers; no real money moved. Test balance funded with a simulated test-card charge (KES 5,000)."
+  },
+  "sepolia_onchain_settlements": [
+    {
+      "plan_id": "PLAN-436B2121",
+      "label": "LLM Supervisor directive \u00b7 MTN UG",
+      "tx_hash": "0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36",
+      "amount_usdc": 3000,
+      "block": 12447572,
+      "etherscan_url": "https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36",
+      "http_status": 200,
+      "etherscan_status": "Success",
+      "status": "Success",
+      "etherscan_verification": "sepolia.etherscan.io tx page shows Success"
+    },
+    {
+      "plan_id": "PLAN-5034F886",
+      "label": "Natural-language directive \u00b7 Airtel UG",
+      "tx_hash": "0x764a2bfb36be34d4d2406fba43481a53ec8cc4fff79bfad762d98f50f0b4e7b0",
+      "amount_usdc": 1200,
+      "block": 12447581,
+      "etherscan_url": "https://sepolia.etherscan.io/tx/0x764a2bfb36be34d4d2406fba43481a53ec8cc4fff79bfad762d98f50f0b4e7b0",
+      "http_status": 200,
+      "etherscan_status": "Success",
+      "status": "Success",
+      "etherscan_verification": "sepolia.etherscan.io tx page shows Success"
+    },
+    {
+      "plan_id": "PLAN-E533EBDF",
+      "label": "UI Tool-Calling Supervisor button \u00b7 MTN UG",
+      "tx_hash": "0x8b67e0b370e5fa06e05e2a1ca531953829f64a405abccd980dbf71df6398ae2b",
+      "amount_usdc": 800,
+      "block": 12447583,
+      "etherscan_url": "https://sepolia.etherscan.io/tx/0x8b67e0b370e5fa06e05e2a1ca531953829f64a405abccd980dbf71df6398ae2b",
+      "http_status": 200,
+      "etherscan_status": "Success",
+      "status": "Success",
+      "etherscan_verification": "sepolia.etherscan.io tx page shows Success"
+    }
+  ],
+  "sepolia_verification_evidence": "docs/evidence/etherscan_verification.json",
+  "sepolia_receipts_evidence": "docs/evidence/sepolia_onchain_receipts.json",
+  "live_proofs": "docs/live_proofs.json"
+}

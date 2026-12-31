@@ -45,7 +45,7 @@ Built for the **Zyrelyx Global AI Hackathon** ($7,000 Grand Laureate target). Le
 |---|---|
 | **Pitch Deck — PDF (12 slides)** | [`docs/LedgerPulse_Pitch_Deck.pdf`](docs/LedgerPulse_Pitch_Deck.pdf) |
 | **Pitch Deck — editable PPTX** | [`docs/LedgerPulse_Pitch_Deck.pptx`](docs/LedgerPulse_Pitch_Deck.pptx) |
-| **Demo Video — 2m 46s narrated, 1080p** | [v1.0.0 release asset](https://github.com/mimimoneydev/ledgerpulse/releases/tag/v1.0.0) (`LedgerPulse_Hackathon_Demo.mp4`) |
+| **Demo Video — 4m 12s narrated, 1080p** (original demo + appended **Live Transaction Evidence** chapter) | [v1.0.0 release asset](https://github.com/mimimoneydev/ledgerpulse/releases/tag/v1.0.0) (`LedgerPulse_Hackathon_Demo.mp4`) · transcript: [`docs/evidence/video_evidence_addendum.md`](docs/evidence/video_evidence_addendum.md) |
 | **Architecture diagram (animated GIF / static PNG)** | [`docs/assets/architecture.gif`](docs/assets/architecture.gif) · [`docs/assets/architecture.png`](docs/assets/architecture.png) |
 | **Data-flow diagram (animated GIF / static PNG)** | [`docs/assets/dataflow.gif`](docs/assets/dataflow.gif) · [`docs/assets/dataflow.png`](docs/assets/dataflow.png) |
 | **Project snapshot (animated GIF / static PNG)** | [`docs/assets/stats.gif`](docs/assets/stats.gif) · [`docs/assets/stats.png`](docs/assets/stats.png) |
@@ -57,6 +57,43 @@ Built for the **Zyrelyx Global AI Hackathon** ($7,000 Grand Laureate target). Le
 | **On-chain settlement tx (LLM Supervisor directive → vault)** | [`0x835ba737…f64f36`](https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36) |
 
 > **Security note on demo keys:** `frontend/src/lib/contracts/demoControllers.json` and `backend/app/config.py` contain the publicly known deterministic **Hardhat test accounts** (derived from the standard `test test ... junk` mnemonic). They exist only so the local demo HITL flow works with one command and hold **zero real value**. For any deployment, replace them via `EVM_OWNER_KEY` / `EVM_AGENT_KEY` / real controller wallets. Never commit production keys, `.env` files, or funded Sepolia private keys.
+
+
+## Live Transaction Evidence — executed & verified 31 Dec 2026
+
+Every transaction below was executed through LedgerPulse's own production adapters (`backend/app/adapters/mobile_money.py`, `backend/app/adapters/banking_rails.py`, `backend/app/adapters/web3_vault.py`) via `backend/scripts/live_proofs.py`, then independently re-checked against the provider API or Etherscan. Machine-readable records: [`docs/evidence/live_transactions.json`](docs/evidence/live_transactions.json) · raw proof run: [`docs/live_proofs.json`](docs/live_proofs.json) · full bundle: [`docs/evidence/`](docs/evidence/README.md).
+
+### MTN MoMo (MTN Mobile Money) — real sandbox disbursements — **SUCCESSFUL**
+| financialTransactionId | Amount | Payee (MSISDN) | Status | Independent verification |
+|---|---|---|---|---|
+| **`660512578`** (latest) | **EUR 500** | `256770000001` | ✅ **SUCCESSFUL** | MTN status API `GET /disbursement/v1_0/transfer/db023aaf-5add-4080-ac9e-726f7d623d9f` → `200 {"status":"SUCCESSFUL","financialTransactionId":"660512578"}` |
+| `363185865` | EUR 500 | `256770000001` | ✅ SUCCESSFUL | `live_proofs.py --mtn` → `SETTLED`, `simulated=false` |
+| `817042917` | EUR 500 | `256770000001` | ✅ SUCCESSFUL | `live_proofs.py --mtn` → `SETTLED`, `simulated=false` |
+| `1340002249` | EUR 100 | `256770000001` | ✅ SUCCESSFUL | `live_proofs.py --mtn` → `SETTLED`, `simulated=false` |
+
+Reference `LP-LIVE-1798705234` · X-Reference-Id `db023aaf-5add-4080-ac9e-726f7d623d9f` · latency 1,711 ms · timestamp `2026-12-31T08:20:35Z` · evidence: [`docs/evidence/mtn_sandbox_transaction.json`](docs/evidence/mtn_sandbox_transaction.json). (MTN's sandbox wallet for this subscription is EUR-scoped; `UGX` is rejected with `INVALID_CURRENCY`.)
+
+### Paystack — real test transfers (Kenya, KES, M-Pesa) — **SUCCESS**
+| transfer_code | Amount | Recipient | Status | Independent verification |
+|---|---|---|---|---|
+| **`TRF_8jlukiozq35wjket`** (latest) | **KES 100** (fee KES 20) | M-PESA `0708993090` (`RCP_fhl55pwjqgtwvea`, `mobile_money`) | ✅ **success** | Paystack `GET /transfer/TRF_8jlukiozq35wjket` → `status: success`, `domain: test` |
+| `TRF_va1iffd8ordzgnh1` | KES 100 | M-PESA `0708993090` | ✅ success | `GET /transfer/{code}` → `status: success` |
+| `TRF_e3wf90u88xvyhyqt` | KES 100 | M-PESA `0708993090` | ✅ success | `GET /transfer/{code}` → `status: success` |
+
+Reference `PS-LP-PS-1798705235-f9033c` · `simulated=false` · `domain=test` · latency 781 ms · timestamp `2026-12-31T08:20:37Z` · test-mode balance KES 4,760 after transfers · evidence: [`docs/evidence/paystack_transfer_success.json`](docs/evidence/paystack_transfer_success.json). (One earlier attempt `TRF_fmjhz88pvvu8bb6b` stayed in `otp` before transfer-OTP was disabled; no funds moved.)
+
+### Sepolia on-chain settlements — Etherscan status **Success**
+| Plan | Amount (MockUSDC) | Block | Transaction (Etherscan — opens tx page) | Etherscan status |
+|---|---|---|---|---|
+| `PLAN-436B2121` — LLM Supervisor directive | **3,000 USDC** | 12447572 | [`0x835ba7370d6a…b64f36`](https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36) | ✅ **Success** |
+| `PLAN-5034F886` — natural-language directive (Airtel UG) | **1,200 USDC** | 12447581 | [`0x764a2bfb36be…0b4e7b0`](https://sepolia.etherscan.io/tx/0x764a2bfb36be34d4d2406fba43481a53ec8cc4fff79bfad762d98f50f0b4e7b0) | ✅ **Success** |
+| `PLAN-E533EBDF` — UI **Tool-Calling Supervisor** button (MTN UG) | **800 USDC** | 12447583 | [`0x8b67e0b370e5…98ae2b`](https://sepolia.etherscan.io/tx/0x8b67e0b370e5fa06e05e2a1ca531953829f64a405abccd980dbf71df6398ae2b) | ✅ **Success** |
+
+Vault [`0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA`](https://sepolia.etherscan.io/address/0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA) (114,999 MockUSDC remaining) → corridor custody `0xd0C132fddB09f4a34867999C10C162733C33e8ba`; each tx emitted an ERC-20 `Transfer` of the exact amount (receipts in [`docs/evidence/sepolia_onchain_receipts.json`](docs/evidence/sepolia_onchain_receipts.json); live Etherscan page checks showing **Success** in [`docs/evidence/etherscan_verification.json`](docs/evidence/etherscan_verification.json)). *Note: Etherscan **contract source verification** (the green check on the contract page) is still pending an `ETHERSCAN_API_KEY`; the transaction pages above were opened live and report Success.*
+
+**Video proof:** the demo video (`LedgerPulse_Hackathon_Demo.mp4`) keeps the original 2m 46s demo untouched and appends a narrated **Live Transaction Evidence** chapter (2:46 → 4:12) that walks through exactly these transactions — MTN MoMo `660512578`, Paystack `TRF_8jlukiozq35wjket`, and the three Etherscan-verified Sepolia settlements. Captions and timestamps: [`docs/evidence/video_evidence_addendum.md`](docs/evidence/video_evidence_addendum.md).
+
+**One-line proof of the whole loop:** an LLM Supervisor directive on the running app → deterministic Policy Guard → real `attemptRebalance` transaction on Sepolia → 3,000 MockUSDC settled on-chain (tx `0x835ba737…`), alongside live MTN MoMo sandbox disbursement (`660512578`) and live Paystack M-Pesa test transfer (`TRF_8jlukiozq35wjket`).
 
 ---
 
@@ -237,8 +274,8 @@ Canonicalization (NFKC + zero-width stripping + URL unquote + **base64 payload d
 - **Live provider mode used for the published report**: `LLM_PROVIDER=openai`, `LLM_MODEL=openai/gpt-4o-mini`, `OPENAI_API_KEY=<key>`, `OPENAI_BASE_URL=https://openrouter.ai/api/v1` (any OpenAI-compatible gateway works; `OPENAI_BASE_URL`/`ANTHROPIC_BASE_URL`/`GEMINI_BASE_URL` are read from `backend/.env`).
 - **Agent eval harness** (`backend/scripts/eval_agents.py`): offline deterministic suite (tool schema, 3 mocked provider loops, 24/24 directive accuracy, 30/30 injection recall with 0/15 false positives, Holt forecast backtest, fuzzy recon decisions, latency) **plus `--live`**, which calls the real provider with no mocks. Published run: **11/11 checks PASS** — live Supervisor **3/3** (two directives with 5 real tool calls each, injection rejected in 0.2 ms with 0 tool calls) and live Investigator **MATCH → suspense released** via `llm:openai:openai/gpt-4o-mini`. Full numbers: [`docs/EVALUATION.md`](docs/EVALUATION.md).
 - **Live proof runner** (`backend/scripts/live_proofs.py`): `--check`, `--sepolia`, `--mtn`, `--paystack`, `--all`, `--out ../docs/live_proofs.json`. The Sepolia proof was executed against the deployed vault (chainId `11155111`, vault `0x2D32…9FBA`, 114,999 MockUSDC remaining) and a real Supervisor-driven settlement tx was confirmed on-chain: [`0x835ba737…f64f36`](https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36) (status 1, block 12447572, 3,000 USDC swept from the vault to the UG corridor custody wallet). Two further UI-triggered settlements are on-chain: [`0x764a2bfb…e7b0`](https://sepolia.etherscan.io/tx/0x764a2bfb36be34d4d2406fba43481a53ec8cc4fff79bfad762d98f50f0b4e7b0) ($1,200 Airtel) and [`0x8b67e0b3…8ae2b`](https://sepolia.etherscan.io/tx/0x8b67e0b370e5fa06e05e2a1ca531953829f64a405abccd980dbf71df6398ae2b) ($800 MTN, run from the Tool-Calling Supervisor button). A gas-estimation bug in `web3_vault._send_tx_sync` (hard-coded 600k gas, while `attemptRebalance` needs ~632k on Sepolia) was found and fixed during this live run.
-- **Live MTN MoMo sandbox disbursement — PASS**: `scripts/provision_mtn_sandbox.py` (fixed to create the API key with `POST /v1_0/apiuser/{id}/apikey`) provisioned the API user + API key from the Disbursements Primary Key; `live_proofs.py --mtn` settled a real sandbox transfer (`status=SETTLED`, `financialTransactionId 817042917`, X-Ref `9a30dec7…`, 500 EUR, `simulated=false`). Note: the MTN sandbox wallet for this subscription is **EUR**-scoped — UGX is rejected with `INVALID_CURRENCY`, so the proof runner supports `--currency` / `MTN_SANDBOX_CURRENCY` (default `EUR` in the live `.env`). Run log: [`docs/evidence/live_proofs_run.log`](docs/evidence/live_proofs_run.log).
-- **Live Paystack test transfer (Kenya, KES) — PASS**: after enabling Transfers on the dashboard, funding the **test-mode** KES balance with a simulated test-card charge (no real money) and disabling *Confirm Transfers with OTP*, `live_proofs.py --paystack` executed a real Paystack test payout through the Flutterwave→Paystack failover path: `status=success`, `transfer_code TRF_va1iffd8ordzgnh1`, KES 100 to M-Pesa test recipient `0708993090` (`RCP_fhl55pwjqgtwvea`, type `mobile_money`), fee KES 20, `simulated=false`. The adapter is country-aware (`PAYSTACK_CURRENCY`, `PAYSTACK_RECIPIENT_TYPE`, optional `PAYSTACK_TRANSFER_OTP`); the account-scoped debugging trail is in [`docs/evidence/paystack_account_diagnosis.json`](docs/evidence/paystack_account_diagnosis.json) and the verified transfer in [`docs/evidence/paystack_transfer_success.json`](docs/evidence/paystack_transfer_success.json).
+- **Live MTN MoMo sandbox disbursement — PASS**: `scripts/provision_mtn_sandbox.py` (fixed to create the API key with `POST /v1_0/apiuser/{id}/apikey`) provisioned the API user + API key from the Disbursements Primary Key; `live_proofs.py --mtn` settled real sandbox transfers (`status=SETTLED`, latest `financialTransactionId 660512578`, X-Ref `db023aaf…`, 500 EUR, `simulated=false`; earlier `363185865`, `817042917`, `1340002249`). Note: the MTN sandbox wallet for this subscription is **EUR**-scoped — UGX is rejected with `INVALID_CURRENCY`, so the proof runner supports `--currency` / `MTN_SANDBOX_CURRENCY` (default `EUR` in the live `.env`). Run log: [`docs/evidence/live_proofs_run.log`](docs/evidence/live_proofs_run.log).
+- **Live Paystack test transfer (Kenya, KES) — PASS**: after enabling Transfers on the dashboard, funding the **test-mode** KES balance with a simulated test-card charge (no real money) and disabling *Confirm Transfers with OTP*, `live_proofs.py --paystack` executed a real Paystack test payout through the Flutterwave→Paystack failover path: `status=success`, latest `transfer_code TRF_8jlukiozq35wjket` (earlier `TRF_va1iffd8ordzgnh1`, `TRF_e3wf90u88xvyhyqt`), KES 100 to M-Pesa test recipient `0708993090` (`RCP_fhl55pwjqgtwvea`, type `mobile_money`), fee KES 20, `simulated=false`. The adapter is country-aware (`PAYSTACK_CURRENCY`, `PAYSTACK_RECIPIENT_TYPE`, optional `PAYSTACK_TRANSFER_OTP`); the account-scoped debugging trail is in [`docs/evidence/paystack_account_diagnosis.json`](docs/evidence/paystack_account_diagnosis.json) and the verified transfer in [`docs/evidence/paystack_transfer_success.json`](docs/evidence/paystack_transfer_success.json).
 - **Etherscan source verification — pending `ETHERSCAN_API_KEY`**: `npx hardhat run --network sepolia scripts/verify.ts` is ready to run once the key is added to `contracts/.env`.
 
 ---
@@ -326,8 +363,8 @@ curl http://localhost:8000/api/ledger/verify
 | Live API E2E + Playwright browser E2E | **Passing, 0 unexpected console errors** |
 | Live FX feed (`/api/fx/status`) | Live rates from `open.er-api.com`, static fallback verified |
 | Sepolia live proof (`docs/live_proofs.json`) | **PASS** — vault code + balance verified, settlement tx status 1 |
-| MTN MoMo sandbox disbursement (`live_proofs.py --mtn`) | **PASS** — `SETTLED`, `financialTransactionId 817042917`, `simulated=false` |
-| Paystack test transfer (`live_proofs.py --paystack`) | **PASS** — `status=success`, `TRF_va1iffd8ordzgnh1`, KES 100 to M-Pesa test recipient, `simulated=false` |
+| MTN MoMo sandbox disbursement (`live_proofs.py --mtn`) | **PASS** — `SUCCESSFUL`, latest `financialTransactionId 660512578`, `simulated=false` |
+| Paystack test transfer (`live_proofs.py --paystack`) | **PASS** — `status=success`, latest `TRF_8jlukiozq35wjket`, KES 100 to M-Pesa test recipient, `simulated=false` |
 | Etherscan source verification | **PENDING** — needs `ETHERSCAN_API_KEY` |
 
 ---

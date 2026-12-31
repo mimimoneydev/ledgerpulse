@@ -1,13 +1,13 @@
 {
-  "verified_at": "2026-12-31T08:14:54.643503+00:00",
+  "verified_at": "2026-12-31T08:20:52.227736+00:00",
   "provider": "PAYSTACK (test mode, Kenya/KES)",
-  "transfer_code": "TRF_va1iffd8ordzgnh1",
+  "transfer_code": "TRF_8jlukiozq35wjket",
   "status": "success",
   "amount_subunit": 10000,
-  "currency": "KES",
   "amount": 100.0,
-  "reference": "PS-LP-PS-1798704882-84b9fc",
-  "reason": "LP-PS-1798704882",
+  "currency": "KES",
+  "reference": "PS-LP-PS-1798705235-f9033c",
+  "reason": "LP-PS-1798705235",
   "recipient": {
     "recipient_code": "RCP_fhl55pwjqgtwvea",
     "type": "mobile_money",
@@ -24,13 +24,71 @@
     }
   ],
   "domain": "test",
-  "createdAt": "2026-12-31T08:14:44.000Z",
-  "updatedAt": "2026-12-31T08:14:44.000Z",
+  "createdAt": "2026-12-31T08:20:37.000Z",
+  "updatedAt": "2026-12-31T08:20:37.000Z",
   "test_balance_after": [
     {
       "currency": "KES",
-      "balance": 476000
+      "balance": 464000
     }
   ],
-  "note": "Test-mode transfer; no real money moved. Test balance was funded with a simulated test-card charge (KES 5,000); transfer OTP was disabled on the Paystack dashboard so POST /transfer returned status=success directly."
+  "transfers_history": [
+    {
+      "transfer_code": "TRF_8jlukiozq35wjket",
+      "status": "success",
+      "amount_subunit": 10000,
+      "currency": "KES",
+      "reference": "PS-LP-PS-1798705235-f9033c",
+      "createdAt": "2026-12-31T08:20:37.000Z",
+      "recipient": "0708993090"
+    },
+    {
+      "transfer_code": "TRF_va1iffd8ordzgnh1",
+      "status": "success",
+      "amount_subunit": 10000,
+      "currency": "KES",
+      "reference": "PS-LP-PS-1798704882-84b9fc",
+      "createdAt": "2026-12-31T08:14:44.000Z",
+      "recipient": "0708993090"
+    },
+    {
+      "transfer_code": "TRF_e3wf90u88xvyhyqt",
+      "status": "success",
+      "amount_subunit": 10000,
+      "currency": "KES",
+      "reference": "PS-LP-PS-1798704869-756182",
+      "createdAt": "2026-12-31T08:14:32.000Z",
+      "recipient": "0708993090"
+    },
+    {
+      "transfer_code": "TRF_fmjhz88pvvu8bb6b",
+      "status": "otp",
+      "amount_subunit": 10000,
+      "currency": "KES",
+      "reference": "PS-LP-PS-1798704590-150ee3",
+      "createdAt": "2026-12-31T08:09:51.000Z",
+      "recipient": "0708993090"
+    }
+  ],
+  "proof_record": {
+    "proof": "paystack",
+    "ok": true,
+    "status": "SETTLED",
+    "reference": "LP-PS-1798705235",
+    "amount": 100.0,
+    "currency": "KES",
+    "simulated": false,
+    "latency_ms": 781.39,
+    "message": "Flutterwave failed () -> REAL Paystack failover SUCCESS (ref TRF_8jlukiozq35wjket).",
+    "raw": {
+      "provider": "PAYSTACK",
+      "failover_used": true,
+      "primary_error": "",
+      "transfer_code": "TRF_8jlukiozq35wjket",
+      "status": "success",
+      "simulated": false
+    },
+    "timestamp": "2026-12-31T08:20:36.800890+00:00"
+  },
+  "note": "Test-mode transfer; no real money moved. Test balance funded via simulated test-card charge. Transfer OTP disabled on dashboard."
 }

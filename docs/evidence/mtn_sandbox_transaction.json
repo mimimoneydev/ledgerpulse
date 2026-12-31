@@ -1,0 +1,39 @@
+{
+  "verified_at": "2026-12-31T08:20:50.312687+00:00",
+  "provider": "MTN MoMo Open API \u2014 Disbursements (sandbox)",
+  "environment": "sandbox.momodeveloper.mtn.com",
+  "status": "SUCCESSFUL",
+  "verified_response": {
+    "amount": "500",
+    "currency": "EUR",
+    "financialTransactionId": "660512578",
+    "externalId": "LP-LIVE-1798705234",
+    "payee": {
+      "partyIdType": "MSISDN",
+      "partyId": "256770000001"
+    },
+    "payerMessage": "LedgerPulse Treasury Rebalance",
+    "payeeNote": "LP LP-LIVE-1798705234",
+    "status": "SUCCESSFUL"
+  },
+  "proof_record": {
+    "proof": "mtn_sandbox",
+    "ok": true,
+    "status": "SETTLED",
+    "reference": "LP-LIVE-1798705234",
+    "amount": 500.0,
+    "currency": "EUR",
+    "external_ref": "LP-LIVE-1798705234",
+    "simulated": false,
+    "latency_ms": 1711.1,
+    "message": "Live MTN MoMo sandbox transfer SUCCESSFUL \u2014 financialTransactionId 660512578 (X-Ref db023aaf\u2026).",
+    "raw": {
+      "financialTransactionId": "660512578",
+      "x_reference_id": "db023aaf-5add-4080-ac9e-726f7d623d9f",
+      "provider_status": "SUCCESSFUL",
+      "simulated": false
+    },
+    "timestamp": "2026-12-31T08:20:35.987319+00:00"
+  },
+  "proof_file": "docs/live_proofs.json"
+}

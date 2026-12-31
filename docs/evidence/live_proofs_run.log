@@ -23,46 +23,46 @@
   "proof": "mtn_sandbox",
   "ok": true,
   "status": "SETTLED",
-  "reference": "LP-LIVE-1798704880",
+  "reference": "LP-LIVE-1798705234",
   "amount": 500.0,
   "currency": "EUR",
-  "external_ref": "LP-LIVE-1798704880",
+  "external_ref": "LP-LIVE-1798705234",
   "simulated": false,
-  "latency_ms": 2039.56,
-  "message": "Live MTN MoMo sandbox transfer SUCCESSFUL \u2014 financialTransactionId 363185865 (X-Ref f628abbd\u2026).",
+  "latency_ms": 1711.1,
+  "message": "Live MTN MoMo sandbox transfer SUCCESSFUL \u2014 financialTransactionId 660512578 (X-Ref db023aaf\u2026).",
   "raw": {
-    "financialTransactionId": "363185865",
-    "x_reference_id": "f628abbd-a2ad-44aa-b6de-2aa393369a8d",
+    "financialTransactionId": "660512578",
+    "x_reference_id": "db023aaf-5add-4080-ac9e-726f7d623d9f",
     "provider_status": "SUCCESSFUL",
     "simulated": false
   },
-  "timestamp": "2026-12-31T08:14:42.880454+00:00"
+  "timestamp": "2026-12-31T08:20:35.987319+00:00"
 }
 {
   "proof": "paystack",
   "ok": true,
   "status": "SETTLED",
-  "reference": "LP-PS-1798704882",
+  "reference": "LP-PS-1798705235",
   "amount": 100.0,
   "currency": "KES",
   "simulated": false,
-  "latency_ms": 1130.03,
-  "message": "Flutterwave failed () -> REAL Paystack failover SUCCESS (ref TRF_va1iffd8ordzgnh1).",
+  "latency_ms": 781.39,
+  "message": "Flutterwave failed () -> REAL Paystack failover SUCCESS (ref TRF_8jlukiozq35wjket).",
   "raw": {
     "provider": "PAYSTACK",
     "failover_used": true,
     "primary_error": "",
-    "transfer_code": "TRF_va1iffd8ordzgnh1",
+    "transfer_code": "TRF_8jlukiozq35wjket",
     "status": "success",
     "simulated": false
   },
-  "timestamp": "2026-12-31T08:14:44.040420+00:00"
+  "timestamp": "2026-12-31T08:20:36.800890+00:00"
 }
 
 | Proof | Status | Evidence |
 |---|---|---|
 | sepolia | PASS | chainId `11155111` · vault `0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA` · balance `114999.0` USDC · [Etherscan](https://sepolia.etherscan.io/address/0x2D32a4b5C11F9bEAb55057b80567BDFe54889FBA) · settlement tx `0x835ba7370d6a98d9…` (status 1, block 12447572) [tx](https://sepolia.etherscan.io/tx/0x835ba7370d6a98d9daea346b20a53730283c8746adfb8e146c2b10482fb64f36) |
-| mtn_sandbox | PASS | status `SETTLED` · ref `LP-LIVE-1798704880` · Live MTN MoMo sandbox transfer SUCCESSFUL — financialTransactionId 363185865 (X-Ref f628ab |
-| paystack | PASS | status `SETTLED` · ref `LP-PS-1798704882` · Flutterwave failed () -> REAL Paystack failover SUCCESS (ref TRF_va1iffd8ordzgnh1). |
+| mtn_sandbox | PASS | status `SETTLED` · ref `LP-LIVE-1798705234` · Live MTN MoMo sandbox transfer SUCCESSFUL — financialTransactionId 660512578 (X-Ref db023a |
+| paystack | PASS | status `SETTLED` · ref `LP-PS-1798705235` · Flutterwave failed () -> REAL Paystack failover SUCCESS (ref TRF_8jlukiozq35wjket). |
 
 Wrote /Users/mike/Desktop/Hackathons/Zyrelyx Global AI/LedgerPulse/code/docs/live_proofs.json
