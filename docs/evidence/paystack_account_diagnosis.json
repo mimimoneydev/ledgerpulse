@@ -45,7 +45,7 @@
       }
     }
   ],
-  "conclusion": "Paystack test key is valid (balance + recipient creation succeed) but POST /transfer is refused with 'You cannot initiate third party payouts at this time' even after Transfers was enabled in the dashboard. Paystack's error docs map this exact message to a Starter (unregistered) business: the Transfers product is only available to Registered Paystack businesses, so the account must be upgraded/registered (or the key must come from a registered account). Account is Kenya (KES) scoped.",
+  "conclusion": "RESOLVED: test key valid; account is Kenya (KES); payouts enabled + test balance funded + transfer OTP disabled -> real Paystack test transfer succeeded.",
   "retry_after_user_enabled_transfers": {
     "checked_at": "2026-12-31T08:04:18.940410+00:00",
     "balance": {
@@ -93,5 +93,14 @@
     "meaning": "The Transfers product is only available to Registered Paystack businesses",
     "solution": "Upgrade the business to a Registered Business (dashboard: complete business activation / KYB)",
     "source": "https://docs-v2.production.paystack.co/docs/api/errors/transfer"
+  },
+  "resolution": {
+    "steps": [
+      "Transfers enabled on the Paystack dashboard (payout restriction cleared; error changed from 'cannot initiate third party payouts' to insufficient_balance)",
+      "Test-mode KES balance funded with a simulated test-card charge (test card 4084 0840 8408 4081 -> KES 5,000 test balance; no real money)",
+      "Paystack 'Confirm Transfers with OTP' was disabled on the dashboard (a first transfer TRF_fmjhz88pvvu8bb6b stayed in status=otp; its OTP expired/invalidated)",
+      "live_proofs.py --paystack then returned status=success: transfer_code TRF_va1iffd8ordzgnh1 / TRF_e3wf90u88xvyhyqt, KES 100, simulated=false"
+    ],
+    "final_result": "PASS \u2014 docs/live_proofs.json paystack.ok=true, status=SETTLED"
   }
 }

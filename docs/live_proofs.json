@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T07:57:54.599402+00:00",
+  "generated_at": "2026-12-31T08:14:44.041309+00:00",
   "results": [
     {
       "proof": "sepolia",
@@ -24,46 +24,40 @@
       "proof": "mtn_sandbox",
       "ok": true,
       "status": "SETTLED",
-      "reference": "LP-LIVE-1798703872",
+      "reference": "LP-LIVE-1798704880",
       "amount": 500.0,
       "currency": "EUR",
-      "external_ref": "LP-LIVE-1798703872",
+      "external_ref": "LP-LIVE-1798704880",
       "simulated": false,
-      "latency_ms": 1687.16,
-      "message": "Live MTN MoMo sandbox transfer SUCCESSFUL \u2014 financialTransactionId 817042917 (X-Ref 9a30dec7\u2026).",
+      "latency_ms": 2039.56,
+      "message": "Live MTN MoMo sandbox transfer SUCCESSFUL \u2014 financialTransactionId 363185865 (X-Ref f628abbd\u2026).",
       "raw": {
-        "financialTransactionId": "817042917",
-        "x_reference_id": "9a30dec7-7666-4a3c-969a-5eb2b6e0b3b1",
+        "financialTransactionId": "363185865",
+        "x_reference_id": "f628abbd-a2ad-44aa-b6de-2aa393369a8d",
         "provider_status": "SUCCESSFUL",
         "simulated": false
       },
-      "timestamp": "2026-12-31T07:57:54.031528+00:00"
+      "timestamp": "2026-12-31T08:14:42.880454+00:00"
     },
     {
       "proof": "paystack",
-      "ok": false,
-      "status": "FAILED",
-      "reference": "LP-PS-1798703874",
+      "ok": true,
+      "status": "SETTLED",
+      "reference": "LP-PS-1798704882",
       "amount": 100.0,
       "currency": "KES",
       "simulated": false,
-      "latency_ms": 527.1,
-      "message": "Both Flutterwave () and Paystack failover ({'status': False, 'message': 'You cannot initiate third party payouts at this time', 'meta': {'nextS) failed \u2014 no funds assumed moved.",
+      "latency_ms": 1130.03,
+      "message": "Flutterwave failed () -> REAL Paystack failover SUCCESS (ref TRF_va1iffd8ordzgnh1).",
       "raw": {
         "provider": "PAYSTACK",
         "failover_used": true,
-        "response": {
-          "status": false,
-          "message": "You cannot initiate third party payouts at this time",
-          "meta": {
-            "nextStep": "Try again later"
-          },
-          "type": "api_error",
-          "code": "unknown"
-        },
+        "primary_error": "",
+        "transfer_code": "TRF_va1iffd8ordzgnh1",
+        "status": "success",
         "simulated": false
       },
-      "timestamp": "2026-12-31T07:57:54.598890+00:00"
+      "timestamp": "2026-12-31T08:14:44.040420+00:00"
     }
   ]
 }

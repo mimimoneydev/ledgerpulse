@@ -1,6 +1,8 @@
 """Commercial Banking (Stanbic RTGS/EFT) and NGN (Flutterwave primary + Paystack failover) rail adapters."""
 from __future__ import annotations
 
+import os
+
 import asyncio
 import time
 import uuid
@@ -180,12 +182,35 @@ class FlutterwaveNgnAdapter(PaymentRailAdapter):
             tb = tr.json() if tr.content else {}
             data = tb.get("data") or {}
             if tr.status_code in (200, 201) and tb.get("status") and data.get("status") in ("success", "pending", "processing", "otp"):
-                is_done = data.get("status") == "success"
+                transfer_code = data.get("transfer_code")
+                status_str = data.get("status")
+                # Accounts with "Confirm Transfers with OTP" enabled return status=otp; finalize when an OTP is supplied
+                otp = os.getenv("PAYSTACK_TRANSFER_OTP", "").strip()
+                if status_str == "otp" and otp and transfer_code:
+                    fin = await client.post(f"{base}/transfer/finalize_transfer", headers=headers, json={"transfer_code": transfer_code, "otp": otp})
+                    fin_body = fin.json() if fin.content else {}
+                    fin_data = fin_body.get("data") or {}
+                    if fin.status_code == 200 and fin_body.get("status"):
+                        status_str = fin_data.get("status") or "success"
+                        if status_str == "success":
+                            data = fin_data
+                        tb["finalize"] = fin_body
+                    else:
+                        tb["finalize_error"] = fin_body
+                is_done = status_str == "success"
+                if not is_done and status_str == "otp":
+                    circuit_breakers.record_failure(self.rail_id, "PAYSTACK_TRANSFER_OTP_REQUIRED", 0.0)
+                    return RailTransferResult(
+                        status="AMBIGUOUS_TIMEOUT", external_ref=reference, latency_ms=round((time.perf_counter() - t0) * 1000, 2),
+                        simulated=False,
+                        message=f"Flutterwave failed ({primary_error}) -> Paystack transfer created but awaiting OTP confirmation (transfer_code {transfer_code}); set PAYSTACK_TRANSFER_OTP or disable transfer OTP in the dashboard.",
+                        raw={"provider": "PAYSTACK", "failover_used": True, "primary_error": primary_error, "transfer_code": transfer_code, "status": status_str, "otp_required": True, "simulated": False},
+                    )
                 return RailTransferResult(
                     status="SETTLED" if is_done else "AMBIGUOUS_TIMEOUT",
                     external_ref=reference, latency_ms=round((time.perf_counter() - t0) * 1000, 2),
                     simulated=False, message=f"Flutterwave failed ({primary_error}) -> REAL Paystack failover {'SUCCESS' if is_done else 'PENDING'} (ref {data.get('transfer_code') or data.get('reference')}).",
-                    raw={"provider": "PAYSTACK", "failover_used": True, "primary_error": primary_error, "transfer_code": data.get("transfer_code"), "status": data.get("status"), "simulated": False},
+                    raw={"provider": "PAYSTACK", "failover_used": True, "primary_error": primary_error, "transfer_code": transfer_code, "status": status_str, "simulated": False},
                 )
             circuit_breakers.record_failure(self.rail_id, "PAYSTACK_TRANSFER_FAILED", 0.0)
             return RailTransferResult(

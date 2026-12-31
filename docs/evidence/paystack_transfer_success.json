@@ -1,0 +1,36 @@
+{
+  "verified_at": "2026-12-31T08:14:54.643503+00:00",
+  "provider": "PAYSTACK (test mode, Kenya/KES)",
+  "transfer_code": "TRF_va1iffd8ordzgnh1",
+  "status": "success",
+  "amount_subunit": 10000,
+  "currency": "KES",
+  "amount": 100.0,
+  "reference": "PS-LP-PS-1798704882-84b9fc",
+  "reason": "LP-PS-1798704882",
+  "recipient": {
+    "recipient_code": "RCP_fhl55pwjqgtwvea",
+    "type": "mobile_money",
+    "name": "LedgerPulse Treasury Float",
+    "account_number": "0708993090",
+    "bank_name": "M-PESA",
+    "bank_code": "MPESA"
+  },
+  "fees": [
+    {
+      "type": "paystack",
+      "amount": 2000,
+      "formula": null
+    }
+  ],
+  "domain": "test",
+  "createdAt": "2026-12-31T08:14:44.000Z",
+  "updatedAt": "2026-12-31T08:14:44.000Z",
+  "test_balance_after": [
+    {
+      "currency": "KES",
+      "balance": 476000
+    }
+  ],
+  "note": "Test-mode transfer; no real money moved. Test balance was funded with a simulated test-card charge (KES 5,000); transfer OTP was disabled on the Paystack dashboard so POST /transfer returned status=success directly."
+}
